@@ -54,7 +54,13 @@ export function changeRune(s:State,pos:Position){
 }
 export function takeRune(s:State,events:Events){
   const rune=s.rune,entry=last(s)!
-  if(!rune||rune.sq!==entry.move.to)return false
+  if(!rune)return false
+  if(rune.sq!==entry.move.to){
+    // While an action is pending, the chess move has already used the
+    // fourth half-turn. Do not show a dead objective with zero turns.
+    if(s.history.length>=rune.until||s.pieces.length<=6)delete s.rune
+    return false
+  }
   delete s.rune
   // An en-passant capture or an interception of the final enemy is already
   // a complete action. Never add a second casualty to a chess capture.

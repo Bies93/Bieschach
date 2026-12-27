@@ -1,3 +1,11 @@
+/** Start older integrated GPUs near their sustained full-HD scale. Keep
+ * a native image on small boards. The user-selected high modes bypass it. */
+export function initialPixels(chip:string){
+  if(/swiftshader/i.test(chip))return 680000
+  if(/Intel.*(?:UHD|HD) Graphics (?:6[0-3]\d|5\d\d)\b/i.test(chip))return 1200000
+  return /Intel.*(?:UHD|HD Graphics)/i.test(chip)?1385000:2359000
+}
+
 /** A resize can stall an integrated GPU. Count sustained pressure, not a
  * single effects burst. Increasing detail takes a longer run of spare time
  * and is deferred during camera moves. The independent HUD stays native. */

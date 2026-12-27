@@ -37,6 +37,8 @@ function finishPly(s:State,old=false){
   const side=sideToMove(s),next=opposite(side)
   for(const p of s.pieces)if(p.side===next&&p.ward)delete p.ward
   const pos=new Position(s)
+  // Counterfire can remove the last piece of the side that just moved.
+  if(!pos.teams[side].length)return end(s,'annihilation',next)
   if(!pos.teams[next].length)return end(s,'annihilation',side)
   const moves=pos.moves(next)
   if(pos.classic&&pos.inCheck(next))last(s)!.check=true

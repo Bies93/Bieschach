@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 // remaining unit. Only the starting seed, arena and animation speed are fixed.
 await verify(async p=>{
   await open(p)
-  await load(p,{config:{seed:16794380,difficulty:'squire',stage:2}})
+  await load(p,{config:{seed:3872769570,difficulty:'squire',stage:2}})
   const script=await p.evaluate(async()=>{
     const {command,resolveBonus}=await import('/src/engine/battle.ts')
     const {chooseMove,chooseBonus}=await import('/src/engine/opponent.ts')
@@ -14,8 +14,8 @@ await verify(async p=>{
       const m=chooseMove(expected)
       if(!m||!command(expected,m))throw Error('Missing reference move')
       if(expected.bonus){
-        const {target,hit}=chooseBonus(expected)
-        if(!resolveBonus(expected,target,expected.phase==='player'||hit))throw Error('Missing reference action')
+        const {target,hit,head,kind}=chooseBonus(expected)
+        if(!resolveBonus(expected,target,expected.phase==='player'||hit,expected.phase==='enemy'&&head,kind))throw Error('Missing reference action')
       }
     }
     return expected.history
@@ -25,6 +25,9 @@ await verify(async p=>{
     return g.screens.page==='outcome'||(g.active()&&g.world.settled&&g.s.history.length>=n)
   },n,{timeout:25000})
   const awards=new Set()
+  assert.equal(script.length,75)
+  assert.equal(new Set(script.map(e=>e.twist?.kind).filter(Boolean)).size,4)
+  assert.ok(script.some(e=>e.move.promote&&e.side==='ivory'))
   for(let i=0;i<script.length;i+=2){
     const row=script[i],m=row.move
     await tap(p,m.from)
@@ -32,12 +35,20 @@ await verify(async p=>{
     if(m.promote)await button(p,'promote:'+m.promote)
     if(row.bonus){
       await waitPly(i+1)
-      const pending=await state(p)
-      assert.equal(pending.bonus?.kind,row.bonus.kind,'Bonus at ply '+(i+1))
-      awards.add(row.bonus.kind)
-      assert.ok(pending.targets.includes(row.bonus.target))
-      await tap(p,row.bonus.target)
-      if(row.bonus.kind==='shot'){
+      let pending=await state(p)
+      assert.ok(pending.bonus?.options.includes(row.bonus.kind),'Manöver at ply '+(i+1))
+      if(row.bonus.target===null){
+        await button(p,'skip')
+      }else{
+        awards.add(row.bonus.kind)
+        if(pending.bonus.kind!==row.bonus.kind){
+          await button(p,'choose:'+row.bonus.kind)
+          pending=await state(p)
+        }
+        assert.ok(pending.targets.includes(row.bonus.target))
+        await tap(p,row.bonus.target)
+      }
+      if(row.bonus.kind==='shot'&&row.bonus.target!==null){
         await settled(p)
         await p.waitForTimeout(341)
         const pt=await p.evaluate(()=>{
@@ -46,7 +57,7 @@ await verify(async p=>{
           return w.screen(u.head().lerp(u.anchor,.31))
         })
         assert.ok(pt.visible)
-        if(i===84)await ss(p,'final-shot')
+        if(i===74)await ss(p,'final-shot')
         await p.mouse.click(pt.x,pt.y)
         await p.waitForFunction(()=>window.__kf.s.history.at(-1)?.bonus||window.__kf.s.phase!=='player')
       }
@@ -58,12 +69,13 @@ await verify(async p=>{
     assert.deepEqual(board.history.slice(i),script.slice(i,n),'Resolution at ply '+(i+1))
     assert.equal(board.grave.length+board.units.length,32)
     assert.equal(new Set(board.units.map(u=>u.sq)).size,board.units.length)
-    if(n===18){
+    if(n===70){
+      assert.ok(!board.units.some(u=>u.side==='ivory'&&u.role==='king'))
       assert.ok(!board.units.some(u=>u.side==='onyx'&&u.role==='king'))
       assert.equal(board.phase,'player')
       await ss(p,'without-crown')
     }
-    if(n===22){
+    if(n===24){
       await p.reload()
       await button(p,'continue')
       await p.waitForSelector('body[data-page=battle]',{timeout:100000})
@@ -73,7 +85,7 @@ await verify(async p=>{
       assert.deepEqual(resumed.units,board.units)
       assert.deepEqual(resumed.grave,board.grave)
     }
-    if(n===62||n===84)await ss(p,'finale-'+n)
+    if(n===62||n===74)await ss(p,'finale-'+n)
     if(n%14===0||n===script.length)console.log(n,'plies ·',board.units.length,'pieces ·',board.phase)
   }
   assert.deepEqual(awards,new Set(['ward','recall','shot']))

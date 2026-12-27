@@ -3,13 +3,13 @@ import {available,bonusTargets,capacity,clearShot,odds,range} from './tactics'
 import {possibleSign} from './runes'
 import {at,unit,file,rank,opposite,distance,sideToMove,value,type Bonus,type State,type Piece,type Role,type Side,type Move} from './model'
 
-// Values in centipawns. In Banner the loss of a king also ends the guard.
+// Values in centipawns. In Banner a king extends the reach of the guard.
 const points:Record<Role,number>={pawn:100,knight:321,bishop:332,rook:505,queen:931,king:426}
 const mate=30000
 const searchLevels={
-  squire:{depth:2,nodes:1300,noise:171,accuracy:.73},
-  knight:{depth:4,nodes:15700,noise:15,accuracy:.88},
-  lord:{depth:7,nodes:82000,noise:3,accuracy:.96}
+  squire:{depth:2,nodes:1300,classicNoise:92,noise:171,accuracy:.73},
+  knight:{depth:4,nodes:15700,classicNoise:12,noise:15,accuracy:.88},
+  lord:{depth:7,nodes:82000,classicNoise:3,noise:3,accuracy:.96}
 }
 const centre=(sq:number)=>7-Math.abs(file(sq)-3.5)-Math.abs(rank(sq)-3.5)
 const pieceTable=(p:Piece,ending:boolean)=>{
@@ -101,6 +101,26 @@ function sort(pos:Position,moves:Move[],best?:Move,killer?:Move){
   return weighted.map(x=>x.m)
 }
 
+// Lower ranks sometimes act on the immediate prize alone. They can see an
+// exchange but may overlook a defender, an exposed flank or a fork. They
+// still take a winning capture. No decision depends on who is ahead.
+function impulse(s:State,pos:Position,side:Side,moves:Move[]){
+  const foe=opposite(side)
+  let best=moves[0],lead=-Infinity
+  for(const m of moves){
+    if(m.capture!=null&&pos.teams[foe].length===1)return m
+    const attacker=pos.cells[m.from]!,target=m.capture!=null?unit(s,m.capture):null
+    const prize=target?points[target.role]:0
+    const sign=s.rune?.sq===m.to&&possibleSign(s,side,s.rune.kind)?178:0
+    const develop=!attacker.moved&&attacker.role!=='pawn'?20:0
+    const danger=pos.attacked(m.to,foe)&&noise(s,2191+m.to)<.38?points[attacker.role]*.62:0
+    const score=prize+sign+develop+(m.promote?points[m.promote]-100:0)+(m.castle?76:0)+
+      13*centre(m.to)+noise(s,64*m.from+m.to)*176-danger
+    if(score>lead){best=m;lead=score}
+  }
+  return best
+}
+
 /** Iterative deepening with a deterministic node budget. Only finished
  * iterations are used. The AI knows the position, never the next bonus. */
 export function chooseMove(s:State,budget?:number):Move|undefined{
@@ -116,7 +136,9 @@ export function chooseMove(s:State,budget?:number):Move|undefined{
   // The board, the current charge and the public sign are all Onyx sees.
   // No simulation inside the search gets to inspect a future die roll.
   const novice=s.config.difficulty==='squire'
-  const imprecise=novice&&s.history.length>1&&noise(s,9059)<.29
+  const hasty=novice?noise(s,14921)<.58:s.config.difficulty==='knight'&&noise(s,41179)<.26
+  if(!pos.classic&&hasty)return impulse(s,pos,side,moves)
+  const imprecise=!pos.classic&&novice&&s.history.length>1&&noise(s,9059)<.29
   const terrain=new Map<Move,number>()
   if(!pos.classic)for(const m of moves){
     let extra=0
@@ -186,7 +208,7 @@ export function chooseMove(s:State,budget?:number):Move|undefined{
         const key=pos.key(foe),past=seen.get(key)??0
         // Check terminal root replies even at the shallowest level.
         const responses=pos.moves(foe)
-        const variation=(noise(s,64*move.from+move.to)-.5)*(imprecise?459:limits.noise)
+        const variation=(noise(s,64*move.from+move.to)-.5)*(pos.classic?limits.classicNoise:imprecise?459:limits.noise)
         let score:number
         if(!responses.length)score=pos.classic&&!pos.inCheck(foe)?0:mate
         else if(past>=2||pos.classic&&pos.insufficient()||

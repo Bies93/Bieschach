@@ -14,6 +14,7 @@ import {pos} from '../render/board'
 import {inHelm} from '../render/visor'
 import {clamp,ease,type AimInfo,type World,type CameraBeat} from '../render/world'
 import {Soundscape} from './sound'
+import {signs} from '../content'
 import {roles,type BattleEvent,type Events} from '../engine/model'
 import {Sparks} from './sparks'
 import {equipmentParts} from '../render/tumble'
@@ -93,6 +94,8 @@ export class Director {
   aim?:AimInfo
   volleyLabel=''
   private halo=haloTexture()
+  private field=sigil(gold,1.22)
+  private seal=''
   private sparks=new Sparks()
   private serial=0
   private eraseTrail?:()=>void
@@ -100,7 +103,8 @@ export class Director {
   private preparation?:Promise<void>
   constructor(public world:World, public audio:Soundscape) {
     world.scene.add(this.layer)
-    this.layer.add(this.sparks.mesh)
+    this.field.visible=false
+    this.layer.add(this.sparks.mesh,this.field)
   }
   // Three releases a GPU program when its last material is disposed.
   // Keep one sample of the transient effects for the lifetime of the renderer.
@@ -165,7 +169,7 @@ export class Director {
     w.onLoad('Die Schlacht beginnt',.93)
   }
   clear(){
-    this.serial++
+    this.serial++;this.field.visible=false;this.seal=''
     this.eraseTrail?.();this.eraseTrail=undefined
     for(const job of this.jobs)job.done()
     this.jobs=[];this.words=[];this.sparks.clear();this.hit=0;this.hurt=0;this.aim=undefined;this.volleyLabel=''
@@ -173,6 +177,20 @@ export class Director {
   }
   update(dt:number){
     const time=dt*this.scale
+    const w=this.world,r=w.data?.rune
+    this.field.visible=!!r&&w.data.phase!=='over'&&!w.battleCam
+    if(r&&this.field.visible){
+      const key=r.kind+r.sq
+      const u=this.field.material.uniforms
+      if(this.seal!==key){
+        this.seal=key
+        this.field.position.copy(pos(r.sq,.058))
+        u.tone.value.set(signs[r.kind].tone).convertLinearToSRGB()
+        u.age.value=0
+      }
+      u.age.value+=dt
+      u.life.value=(.844+.111*Math.sin(u.age.value*3.147))*smooth(u.age.value/.611)
+    }else if(!r)this.seal=''
     for(let i=this.jobs.length-1;i>=0;i--){
       const job=this.jobs[i];job.age+=time
       if(job.age<0)continue
@@ -415,7 +433,8 @@ export class Director {
     w.anchor.copy(goal);w.raised=0;w.swing=0;w.phase=0;w.directed=false
     if(tower)tower.raised=0
   }
-  async play(events:Events,aim?:AimInfo) {
+  async play(events:Events,aim?:AimInfo,announce=()=>{}) {
+    const clash=events.some(e=>e.kind==='clash')
     const serial=this.serial
     this.aim=aim
     let source:Vector3|undefined
@@ -423,10 +442,20 @@ export class Director {
     for(const e of events) {
       if(serial!==this.serial)return
       switch(e.kind) {
-        case 'ward':case 'summon':case 'promotion':await miracle.eventLight(this,e);break
+        case 'ward':case 'summon':case 'promotion':
+          if(e.kind!=='promotion')announce()
+          await miracle.eventLight(this,e)
+          break
+        case 'rune':await miracle.rite(this,e,()=>this.serial===serial,announce);break
+        case 'clash':
+          source=pos(e.defender.sq)
+          await miracle.clash(this,e,()=>this.serial===serial,announce)
+          hold=.156
+          break
         case 'cast':
           source=pos(e.from)
           this.cast(e)
+          if(!clash)announce()
           hold=.69
           break
         case 'move':await this.move(e);break
@@ -434,6 +463,7 @@ export class Director {
         case 'volley':
           source=pos(e.from)
           await volley(this,e,this.halo,()=>this.serial===serial)
+          if(serial===this.serial&&!clash)announce()
           hold=.496
           break
       }

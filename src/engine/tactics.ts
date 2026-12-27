@@ -17,12 +17,13 @@ export function clearShot(s:State,from:number,to:number,vacated?:number){
 export const capacity=3
 export const range=3
 export const reserveGap=5
+export const blockChance=15
 export const reserveOdds=[['knight',35],['bishop',35],['rook',20],['queen',10]] as const
 export const heavy=(role:Role)=>role==='rook'||role==='queen'||role==='king'
 export function odds(from:number,p:Piece,head=false){
   const steps=distance(from,p.sq)
   const hit=75-Math.max(0,steps-1)*10-(heavy(p.role)?15:0)+(head?10:0)
-  return {hit,block:15,counter:85-hit}
+  return {hit,block:blockChance,counter:100-blockChance-hit}
 }
 export function hasReserve(s:State,side:Side){
   return s.config.mode==='company'&&!s.recalled[side]&&material(s,opposite(side))-material(s,side)>=reserveGap-1e-6&&

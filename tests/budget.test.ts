@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {FrameBudget} from '../src/render/budget'
+import {FrameBudget,initialPixels} from '../src/render/budget'
 
 function measure(){
   const controller=new FrameBudget()
@@ -53,4 +53,14 @@ test('Reserve für den nächsten Zug bei einem längeren Schnitt um 25 FPS',()=>
   for(let i=0;i<20;i++)assert.equal(during(33),relaxed)
   const stable=measure()
   for(let i=0;i<20;i++)assert.equal(stable(37),.84)
+})
+
+test('Grafikautomatik hält kleine Bretter nativ und vermeidet den ersten Umbau auf UHD 620',()=>{
+  const n=initialPixels('ANGLE (Intel, Intel(R) UHD Graphics 620 (0x00005917) Direct3D11)')
+  assert.ok(n>=1352*630)
+  const scale=Math.sqrt(n/(1920*1080))
+  assert.ok(scale>.75&&scale<.78)
+  assert.ok(initialPixels('Intel(R) UHD Graphics 770')>n)
+  assert.ok(initialPixels('Discrete GPU')>1920*1080)
+  assert.ok(initialPixels('Google SwiftShader')<n)
 })

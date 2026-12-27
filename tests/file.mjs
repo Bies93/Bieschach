@@ -44,7 +44,7 @@ try{
     await p.waitForSelector('#hud.has-bonus[data-view="board"]')
     await p.waitForTimeout(749)
     await ss('finish')
-    assert.match(await p.locator('.turn-panel').textContent(),/Freischuss/)
+    assert.match(await p.locator('.turn-panel').textContent(),/Duell/)
     await p.keyboard.press('Enter')
     await p.waitForSelector('#hud[data-view=eye]')
     await p.waitForTimeout(961)

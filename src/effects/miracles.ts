@@ -160,3 +160,127 @@ export async function eventLight(fx:Director,e:Event<'promotion'|'ward'|'summon'
     }
   })
 }
+
+// Follow the return fire all the way back to the attacker. Leave the
+// sight before the shooter falls, so it is possible to see which piece died.
+export async function clash(fx:Director,e:Event<'clash'>,active:()=>boolean,announce:()=>void){
+  const w=fx.world,from=pos(e.defender.sq,1.282),to=pos(e.actor.sq,1.386)
+  const returns=e.result==='counter'
+  const tone=returns?(e.actor.side==='ivory'?blood:gold):ice
+  const body=w.units.get(e.defender.id)
+  if(body)body.brace=.82
+  fx.audio.at(w.camera,from,'buckler',.867,returns?.806:1.076)
+  fx.burst(from,tone,47,2.11)
+  shield(fx,from,tone,1.086,.666)
+  fx.bloom(from,tone,1.834,.34)
+  const close=()=>{if(body)body.brace=0}
+  void fx.motion(.536,t=>{if(body)body.brace=.82*(1-smooth(t))},0,close)
+  if(!returns){
+    announce()
+    await fx.wait(.508)
+    return
+  }
+  await fx.wait(.217)
+  if(!active())return
+  if(w.pose!=='board'){
+    w.toggleView('board')
+    await fx.wait(.269*fx.scale)
+    if(!active())return
+  }
+  announce()
+  fx.audio.at(w.camera,from,'comet',.763,1.458)
+  const p=from.clone(),prev=from.clone()
+  const duration=clamp(.069*from.distanceTo(to),.257,.49)
+  await fx.motion(duration,t=>{
+    p.lerpVectors(from,to,t)
+    p.y+=Math.sin(Math.PI*t)*.89
+    fx.trace(prev,p,tone,.207)
+    fx.burst(p,tone,6,1.281)
+    prev.copy(p)
+  })
+  if(!active())return
+  w.flash(to,.934);w.shake=.617
+  fx.bloom(to,tone,3.183,.331)
+  fx.wave(to,1.85,tone,.429)
+  fx.audio.at(w.camera,to,'clash',.841,.752)
+}
+
+// The source is always the occupied rune. A travelling spark shows which
+// unit was drawn, then that unit changes on the actual board, under the flare.
+export async function rite(fx:Director,e:Event<'rune'>,active:()=>boolean,announce:()=>void){
+  const w=fx.world,{piece:p,sign}=e
+  const tone={storm:0x61d9ff,crown:gold,turncoat:0x55ffd2,swap:0xbd82ff}[sign]
+  const source=pos(e.sq,1.125),goal=pos(e.old!.sq,1.188)
+  const at=pos(e.old!.sq),distance=source.distanceTo(goal)
+  runes(fx,pos(e.sq),tone,1.276,.799)
+  fx.wave(source,1.913,tone,.605)
+  fx.audio.at(w.camera,source,'wing',.71,1.018)
+  fx.burst(source,tone,43,1.89)
+  if(distance>.224){
+    const a=source.clone(),b=a.clone()
+    await fx.motion(clamp(.235+distance*.019,.22,.618),t=>{
+      a.lerpVectors(source,goal,smooth(t))
+      a.y+=Math.sin(Math.PI*t)*1.92
+      fx.trace(b,a,tone,.241)
+      fx.burst(a,tone,3,.854)
+      b.copy(a)
+    })
+    if(!active())return
+  }
+  announce()
+  runes(fx,at,tone,1.14,1.03)
+  if(sign==='storm'){
+    const cloud=goal.clone().add(new Vector3(.697,7.72,-1.543))
+    fx.audio.at(w.camera,goal,'boltArc',.822,1.164)
+    arc(fx,cloud,goal,tone,.566,.065)
+    shield(fx,goal,tone,.884,.369)
+    await fx.wait(.138)
+    if(!active())return
+    w.flash(goal,1.269);w.shake=.69
+    fx.bloom(goal,tone,4.568,.278);fx.wave(goal,2.172,tone)
+    fx.hurtPiece({kind:'damage',piece:p,cause:'enemy',head:false},source)
+    await fx.wait(.567)
+    return
+  }
+  if(sign==='swap'&&e.other){
+    const a=w.units.get(p.id),b=w.units.get(e.other.id)
+    if(!a||!b)return
+    const far=pos(p.sq)
+    const across=far.clone().sub(at).normalize()
+    const right=new Vector3(across.z,0,-across.x)
+    fx.audio.play('portal',.713,1.349)
+    runes(fx,far,tone,1.14,1.091);halo(fx,far,tone,.956,2.7,.772);halo(fx,at,tone,.956,2.7,.772)
+    const pa=at.clone(),pb=far.clone()
+    a.directed=b.directed=true
+    await fx.motion(.836,t=>{
+      const v=smooth(t),rise=Math.sin(v*Math.PI)
+      a.anchor.lerpVectors(at,far,v).addScaledVector(right,1.21*rise)
+      b.anchor.lerpVectors(far,at,v).addScaledVector(right,-1.21*rise)
+      a.anchor.y=rise*2.19;b.anchor.y=rise*2.19
+      a.raised=b.raised=rise
+      fx.trace(pa,a.anchor,tone,.294);fx.trace(pb,b.anchor,tone,.294)
+      pa.copy(a.anchor);pb.copy(b.anchor)
+      fx.burst(pa,tone,2,.819);fx.burst(pb,tone,2,.819)
+    },0,()=>{a.directed=b.directed=false;a.raised=b.raised=0})
+    if(!active())return
+    a.unit={...p};b.unit={...e.other}
+    fx.wave(far,1.136,tone,.375);fx.wave(at,1.136,tone,.375)
+    fx.audio.play('gleam',.52,1.327)
+    await fx.wait(.235)
+    return
+  }
+  const crown=sign==='crown'
+  fx.audio.at(w.camera,goal,crown?'phoenix':'hoard',.752,crown?1.523:1.065)
+  for(let i=0;i<3;i++)halo(fx,at,tone,1.091-i*.13,2.655,.693,.128*i)
+  fx.burst(at,tone,64,2.623)
+  await fx.wait(.342)
+  if(!active())return
+  fx.bloom(goal,tone,3.745,.407)
+  w.flash(goal,.954);fx.wave(goal,1.613,tone,.476)
+  w.remove(p.id);w.add(p)
+  const body=w.units.get(p.id)!
+  await fx.motion(.521,t=>{
+    body.emerge=.50+.50*smooth(t/.881)
+    if(t<.5)fx.burst(goal,tone,3,1.82)
+  })
+}

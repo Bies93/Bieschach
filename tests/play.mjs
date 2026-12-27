@@ -41,10 +41,13 @@ export async function load(p,options={}){
       const ids={K:'king',Q:'queen',R:'rook',B:'bishop',N:'knight',P:'pawn'}
       s.pieces=o.units.split(' ').map((code,i)=>({id:i+1,sq:parse(code.slice(1)),role:ids[code[0].toUpperCase()],side:code[0]===code[0].toUpperCase()?'ivory':'onyx',moved:false}))
     }
+    if(o.loaded) s.charge={ivory:3,onyx:3}
+    if(o.fallen)s.grave.push({id:41,sq:34,role:'pawn',side:'ivory',moved:true})
     for(const text of o.moves??[]){
       if(s.bonus)resolveBonus(s,null)
       if(!command(s,{from:parse(text.slice(0,2)),to:parse(text.slice(2))}))throw Error('Illegal test move '+text)
     }
+    if(o.rune)s.rune={sq:parse(o.rune[0]),kind:o.rune[1],until:s.history.length+4}
     if(o.offer){
       const p=at(s,parse(o.actor))
       s.bonus={actor:p.id,kind:o.offer}
@@ -62,7 +65,7 @@ export async function state(p){
   return p.evaluate(()=>{
     const g=window.__kf,s=g.s
     return {selected:g.world.selected,marks:g.hud.actions.map(m=>m.to),targets:g.hud.targets,pose:g.world.pose,phase:s.phase,
-      step:g.flags.step,bonus:s.bonus,last:s.history.at(-1),history:s.history,lines:g.hud.lines,
+      step:g.flags.step,choice:g.flags.choice,bonus:s.bonus,rune:s.rune,charge:s.charge,last:s.history.at(-1),history:s.history,lines:g.hud.lines,
       danger:g.world.dangerIds,units:s.pieces,grave:s.grave,config:s.config}
   })
 }

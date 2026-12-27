@@ -1,5 +1,4 @@
-import {bonusNames,coord,roles,type Entry,type Bonus,type Difficulty,type Mode,type Reason,type Role} from './engine/model'
-import {finaleCount} from './engine/battle'
+import {bonusNames,coord,roles,type Entry,type Bonus,type Difficulty,type Mode,type Reason,type Role,type Sign,type Twist} from './engine/model'
 
 export const modes:Record<Mode,string>={company:'Letztes Banner',custom:'Einzelgefecht'}
 export const stages=[
@@ -29,24 +28,53 @@ export const reasons:Record<Reason,string>={
   repetition:'Dieselbe Stellung ist zum dritten Mal entstanden.',
   fifty:'50 Züge je Seite ohne Bauernzug oder Schlag.'
 }
-export function bonusText(b:NonNullable<Entry['bonus']>){
-  if(b.target===null)return bonusNames[b.kind]+' ausgelassen'
+export const signs:Record<Sign,{name:string;icon:string;tone:string;copy:string;brief:string}>={
+  crown:{name:'Krönung',icon:'crown',tone:'#ffdc80',copy:'Ein zufälliger eigener Bauer steigt auf.',brief:'Ein eigener Bauer steigt auf.'},
+  turncoat:{name:'Überläufer',icon:'turncoat',tone:'#6bffd2',copy:'Ein gegnerischer Bauer wechselt zu dir.',brief:'Du gewinnst einen fremden Bauern.'},
+  storm:{name:'Blitzschlag',icon:'storm',tone:'#8decff',copy:'Der Blitz trifft einen feindlichen Bauern, Läufer oder Springer.',brief:'Ein leichter Gegner fällt.'},
+  swap:{name:'Maskenball',icon:'swap',tone:'#d7afff',copy:'Zwei zufällige Gegner tauschen die Plätze.',brief:'Zwei Gegner tauschen Plätze.'}
+}
+export const resultTitle={hit:'Treffer',block:'Abgewehrt',counter:'Konter',miss:'Daneben'}
+export function bonusText(b:NonNullable<Entry['bonus']>,long=false){
+  const names=b.legacy?{shot:'Freischuss',ward:'Schildwacht',recall:'Rückruf'}:bonusNames
+  if(b.target===null)return b.legacy?names[b.kind]+' ausgelassen':'Manöver aufgespart'
   const who=b.role?roles[b.role]+' ':''
-  return bonusNames[b.kind]+' · '+who+coord(b.target)+(b.hit===false?' verfehlt':b.hit?' getroffen':'')
+  const where=who+coord(b.target)
+  if(!b.result)return names[b.kind]+' · '+where+(b.hit===false?' verfehlt':b.hit?' getroffen':'')
+  const detail=long&&b.roll?' · '+(b.head?'Kopf':'Körper')+' · '+b.chance+' % Treffer · Wurf '+b.roll+'/100':''
+  return (b.result==='counter'?where+' kontert':b.result==='block'?where+' wehrt ab':
+    where+(b.result==='miss'?' verfehlt':' getroffen'))+detail
+}
+export function runeText(e:Twist){
+  const p=e.piece,q=e.other
+  const text=roles[p.role]+' '+coord(p.sq)
+  if(e.kind==='crown')return text+' wird '+roles[e.role!]
+  if(e.kind==='storm')return text+' vom Blitz getroffen'
+  if(e.kind==='turncoat')return text+' wechselt die Seite'
+  return text+' ↔ '+roles[q!.role]+' '+coord(q!.sq)
 }
 export const bonusIcons:Record<Bonus,string>={shot:'target',ward:'shield',recall:'spirit'}
 export const guide=[
   {name:'Partie',icon:'board',lines:[
-    ['Letztes Banner','Schlage die letzte Figur von Onyx oder blockiere alle gegnerischen Züge. Der König ist schlagbar. Ohne ihn kämpfst du weiter, kannst aber keine Schildwacht mehr erhalten. Du darfst deinen König in Gefahr ziehen.'],
+    ['Letztes Banner','Schlage die letzte Figur von Onyx oder blockiere alle gegnerischen Züge. Der König ist schlagbar. Ohne ihn kämpfst du weiter. Dein Schild reicht dann nur noch ein Feld weit. Du darfst deinen König in Gefahr ziehen.'],
     ['Einzelgefecht','Klassisches Schach ohne Boni. Setze den König matt. Dein König darf nach einem Zug nie im Schach stehen. Hat eine Seite keinen Zug und steht nicht im Schach, ist es Patt.'],
     ['Ziehen','Du spielst Elfenbein. Wähle eine Figur und dann ihr Zielfeld. Du kannst sie auch ziehen und ablegen. Ein zweiter Klick auf die Figur hebt die Auswahl auf.'],
     ['Remis','Steht dieselbe Stellung zum dritten Mal auf dem Brett oder spielen beide Seiten 50 Züge ohne Schlag und ohne Bauernzug, endet die Partie automatisch remis. Im Einzelgefecht gilt das auch bei unzureichendem Material.']
   ]},
-  {name:'Boni',icon:'star',lines:[
-    ['Eine Chance nach dem Zug','Nur im Letzten Banner. Ab Runde zwei kann die gezogene Figur einen Bonus erhalten. Mit materiellem Rückstand steigt die Chance leicht. Nach einem Angebot bleibt dein nächster Zug immer ohne Bonus. Du kannst jedes Angebot auslassen.'],
-    ['Freischuss','Nach einem Zug ohne Schlag kannst du einmal auf einen Bauern, Läufer oder Springer mit freier Sicht schießen. Die Reichweite beträgt drei Felder. Im Finale mit höchstens '+finaleCount+' Figuren auf dem Brett sind alle Figuren mögliche Ziele.'],
-    ['Schildwacht','Schütze eine benachbarte eigene Figur vor Schlägen und Schüssen bis zu deinem nächsten Zug. Du kannst dem Gegner dadurch nie den letzten Zug nehmen.'],
-    ['Rückruf','Bei materiellem Rückstand kannst du einmal pro Partie einen geschlagenen Bauern neben der gezogenen Figur aufstellen. Die erste und letzte Reihe bleiben frei. Der Bauer hat keinen Doppelschritt mehr.']
+  {name:'Manöver',icon:'target',lines:[
+    ['Die drei Rauten','Du startest mit einer Ladung. Jeder eigene Zug füllt eine weitere Raute. Mit drei Rauten darf die gezogene Figur ein Duell beginnen oder einen Schild vergeben, sofern ein Ziel in Reichweite ist. Beides kostet alle drei Rauten. „Aufsparen“ kostet nichts.'],
+    ['Duell','Nur nach einem Zug ohne Schlag, mit freier Sicht bis zu drei Felder weit. Triff im Visier. Dann entscheidet der Wurf zwischen Treffer, Block und tödlichem Konter. Ein Fehlschuss ins Leere kostet die Ladung.'],
+    ['Deine Chancen','Auf ein, zwei oder drei Felder hast du 75, 65 oder 55 % Trefferchance. Gegen Turm, Dame und König sinkt sie um 15 Punkte. Ein Kopftreffer verschiebt 10 Punkte vom Konter zum Treffer. Ein Block hat immer 15 %.'],
+    ['Schild','Schütze eine andere eigene Figur bis zum nächsten Zug vor Schlägen, Schüssen und feindlichen Runen. Die Reichweite beträgt zwei Felder, ohne König eins. Eine Figur bleibt angreifbar, wenn ihre Gefangennahme der einzige erlaubte Zug wäre.'],
+    ['Aufgebot','Liegst du vor dem Zug mindestens fünf Punkte zurück, kannst du einmal pro Partie auf dem verlassenen Feld eine gefallene Figur außer dem König zurückrufen. Die Rolle wird neu gewürfelt. Springer und Läufer haben je 35 %, der Turm 20 % und die Dame 10 %. Die Ladung bleibt.'],
+    ['Figurenwert','Bauer 1 · Springer 3,2 · Läufer 3,3 · König 4 · Turm 5 · Dame 9. Beide Seiten spielen nach denselben Regeln.']
+  ]},
+  {name:'Runen',icon:'star',lines:[
+    ['Ein Feld für beide','Ab Runde drei kann eine Rune erscheinen. Wer das Feld zuerst mit einem normalen Zug ohne Schlag betritt, löst die Magie anstelle eines Manövers aus. Die Ladung bleibt. Nach vier Zügen beider Seiten zusammen erlischt die Rune.'],
+    ['Krönung','Ein eigener Bauer wird zufällig zum Springer, Läufer, Turm oder zur Dame. Es gelten die Chancen des Aufgebots.'],
+    ['Überläufer','Ein zufälliger Bauer der Gegenseite bleibt auf seinem Feld und kämpft von nun an für dich. Seine Zugrichtung kehrt sich um.'],
+    ['Blitzschlag','Der Blitz fällt auf einen zufälligen gegnerischen Bauern, Läufer oder Springer.'],
+    ['Maskenball','Zwei gegnerische Figuren verschiedener Art tauschen die Plätze. Könige und geschützte Figuren sind sicher. Ohne passendes Ziel bleibt die Magie aus.']
   ]},
   {name:'Schach',icon:'knight',lines:[
     ['Rochade','Ziehe den König zwei Felder zum Turm. Beide müssen noch ungezogen und der Weg frei sein. Auf dem Startfeld, dem überquerten Feld und dem Zielfeld darf kein gegnerischer Angriff liegen.'],
@@ -56,8 +84,9 @@ export const guide=[
   ]},
   {name:'Steuerung',icon:'eye',lines:[
     ['Taktikbrett','Klicke oder tippe auf ein Feld. Mit den Pfeiltasten bewegst du den Feldrahmen, mit Eingabe wählst du aus. Esc hebt die Auswahl auf oder öffnet die Pause.'],
-    ['Bonus','Wähle eines der markierten Ziele. Mit „Auslassen“ oder der Leertaste gibst du direkt an Onyx ab. Für Boni gibt es kein Zeitlimit.'],
-    ['Freischuss','Wähle ein Ziel auf dem Brett. Die Kamera wechselt zur gezogenen Figur. Klicke oder tippe im Visier auf den Gegner. Halte die rechte Maustaste oder drücke Z zum Vergrößern. Mit den Pfeiltasten und Eingabe kannst du auch per Tastatur zielen und schießen. Esc bringt dich zur Zielwahl zurück.'],
+    ['Manöver','Wähle Duell, Schild oder Aufgebot per Klick oder mit 1, 2, 3. Tippe auf ein markiertes Feld. Mit „Aufsparen“ oder der Leertaste gibst du ab. Es gibt kein Zeitlimit.'],
+    ['Im Visier','Klicke oder tippe auf den gewählten Gegner. Halte die rechte Maustaste oder drücke Z zum Vergrößern. Auch Pfeiltasten und Eingabe funktionieren. Esc führt ohne Kosten zur Zielwahl zurück.'],
+    ['Chronik','Mit L siehst du die Züge, Runen und Würfe. Niedrige Zahlen bedeuten Treffer, dann folgt der Bereich für den Block, hohe Zahlen bedeuten Konter. Die Spielregeln erreichst du mit H.'],
     ['Spielstand','Deine Partie wird nach jeder Aktion in diesem Browser gesichert. Unter Einstellungen kannst du eine Datei speichern und im Hauptmenü wieder laden.']
   ]}
 ]

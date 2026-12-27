@@ -6,7 +6,10 @@ import {performance} from 'node:perf_hooks'
 const cases={
   first:'Zwei Varianten, Taktikbrett und Onyx',
   navigation:'Schachzüge, Tastatur und Schwierigkeit',
-  bonus:'Zielwahl, Visier und freiwillige Boni',
+  layout:'Aktionsflächen auf 28 Bildschirmgrößen',
+  bonus:'Zielwahl, Visier und Manöver',
+  wagnis:'Duellausgänge, Rückstand und vier Runen',
+  example:'Beispiel mit drei Zielen und unverändertem Speicherstand',
   endings:'Sonderzüge und Partieende',
   touch:'Telefon und Querformat mit Touch',
   archive:'Dateisicherung und Fortsetzen',
@@ -16,10 +19,10 @@ const cases={
   sound:'Musik, Sprache und Räumlichkeit',
   pages:'Produktionsbuild unter Projektpfad',
   file:'Einzeldatei ohne Netzwerk',
-  partie:'Ganze Partie mit Königsverlust, Rückruf, Umwandlung und Finale'
+  partie:'Ganze Partie mit Königsverlust, Aufgebot, Umwandlung und Finale'
 }
 const selected=process.argv.slice(2)
-const queue=selected.includes('--all')?Object.keys(cases):selected.length?selected:Object.keys(cases).slice(0,6)
+const queue=selected.includes('--all')?Object.keys(cases):selected.length?selected:['first','navigation','layout','bonus','wagnis','endings','touch','archive']
 for(const name of queue)if(!Object.hasOwn(cases,name))throw Error('Unbekannter Test '+name)
 await mkdir('tests/captures',{recursive:true})
 const server=await createServer({configFile:false,server:{host:'127.0.0.1',port:5275,hmr:false,watch:null},cacheDir:'node_modules/.vite/verify',logLevel:'error'})

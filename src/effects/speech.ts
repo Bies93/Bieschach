@@ -12,7 +12,12 @@ const priority=new Set<Line>(['ivoryHold','onyxCheck'])
 export function response(s:State,events:Events,newTurn=false):Line|undefined{
   if(s.phase==='over')return
   if(newTurn&&s.config.mode==='custom'&&last(s)?.check&&last(s)?.side==='onyx')return 'onyxCheck'
-  if(events.some(e=>(e.kind==='move'?e.victim:e.kind==='damage'?e.piece:undefined)?.role==='king')&&last(s)?.side==='onyx')return 'ivoryHold'
+  if(events.some(e=>{
+    const victim=e.kind==='move'?e.victim:e.kind==='damage'?e.piece:undefined
+    return victim?.role==='king'&&victim.side==='ivory'
+  }))return 'ivoryHold'
+  if(events.some(e=>e.kind==='rune'&&e.sign==='turncoat'&&e.piece.side==='ivory'))return 'ivoryEcho'
+  if(events.some(e=>e.kind==='clash'&&e.result==='block'&&e.defender.side==='ivory'))return 'ivoryShield'
   if(events.some(e=>e.kind==='summon'&&e.piece.side==='ivory'))return 'ivoryReturn'
 }
 

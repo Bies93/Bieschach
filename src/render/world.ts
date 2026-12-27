@@ -6,7 +6,7 @@ import {MeshBasicMaterial} from './display'
 import {viewArms,clearViewArms} from './visor'
 import {equipmentParts,releaseEquipment} from './tumble'
 import {releaseBuffers} from './reload'
-import {FrameBudget} from './budget'
+import {FrameBudget,initialPixels} from './budget'
 import {asset} from '../assets'
 import {king,type Aim,type Piece,type Role,type State,type Side,unit,distance} from '../engine/model'
 import {armory,skyMaterial,type Lighting} from './light'
@@ -142,7 +142,7 @@ export class World {
     const db=this.renderer.getContext()
     const info=db.getExtension('WEBGL_debug_renderer_info')
     const chip=info?db.getParameter(info.UNMASKED_RENDERER_WEBGL):''
-    this.deviceLimit=/swiftshader/i.test(chip)?680000:/Intel.*(?:UHD|HD Graphics)/i.test(chip)?1385000:2359000
+    this.deviceLimit=initialPixels(chip)
     this.scene.add(this.army,this.contacts)
     this.camera.rotation.order='YXZ'
     this.setQuality(quality)
@@ -637,6 +637,9 @@ export class World {
     this.tickId++
     this.time+=dt
     const clothStep=dt*this.motionScale
+    // Following a dropped frame, don't make every idle cloak catch up at
+    // once. Directed animation, camera and the combat clock stay in sync.
+    const idleStep=this.adjusting&&dt<.23?Math.min(clothStep,4/60):clothStep
     this.combatTime+=clothStep
     this.light.t.value=this.combatTime
     this.light.flash.value*=Math.exp(-10*dt)
@@ -759,7 +762,7 @@ export class World {
           if(cinema>.47&&Math.hypot(ahead.x,ahead.z)<radius)w.mesh.visible=false
         }
       }
-      w.tick(this.combatTime,dt,clothStep)
+      w.tick(this.combatTime,dt,w.directed||w.collapse?clothStep:idleStep)
       w.depth.visible=w.mesh.visible&&!w.reveal&&!w.ghost&&!w.collapse&&w.emerge>=1&&d<8.136/(1-.519*this.scope)
       if(w.depth.visible){
         w.depth.geometry=w.mesh.geometry

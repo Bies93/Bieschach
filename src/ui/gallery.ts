@@ -55,7 +55,7 @@ export class Gallery{
       '<div class="engraved"><i></i>'+icon('star')+'<i></i></div>'+
       '<div class="gift-title">'+icon(role)+'<b>Zugweise</b></div>'+
       '<p class="gift-copy">'+info.move+'</p>'+
-      '<div class="gift-stat">'+icon('target')+' Freischuss &nbsp; · &nbsp; '+info.weapon+'</div>'+
+      '<div class="gift-stat">'+icon('target')+' Duell &nbsp; · &nbsp; '+info.weapon+'</div>'+
       '<div class="gallery-action">'+action('study:attack','Angriff','text-action','sword')+action('study:walk',role==='knight'?'Sprung':'Lauf','text-action','wing')+'</div></article>'
     const b=document.querySelector('.gallery-roster .picked')
     b?.setAttribute('aria-current','true')

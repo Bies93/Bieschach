@@ -1,0 +1,204 @@
+/* Reserve and readiness */
+#hud .gems{height:.763em;margin:.43em 0 .12em .12em;display:flex;align-items:center;gap:.451em;color:var(--tint)}
+.gems i{width:.53em;height:.53em;border:1px solid currentColor;transform:rotate(45deg);background:#081221;opacity:.68}
+.gems .lit{opacity:1;background:currentColor;box-shadow:inset 1px 1px #ffffffa1,inset -1px -1px #452a2a69}
+.gems.charged .lit{box-shadow:inset 1px 1px #ffffffd9,0 0 8px currentColor}
+.gems small{display:flex;align-items:center;gap:.23em;white-space:nowrap;margin-left:.42em;color:#a8eaff;font-size:.709em}
+.gems .icon{width:1.21em;height:1.21em}
+.preparation{display:flex;align-items:center;gap:.55em;margin-top:.497em;font-size:.844em;line-height:1.34;color:#c2d3de}
+.preparation .icon{width:1.22em;height:1.22em;flex-shrink:0}
+.preparation.ready{color:#ffdc9b}
+.preparation.rally{color:#95f1c7}
+/* A single contested field, tied to the same colour and seal on the board */
+#hud .omen{position:absolute;left:var(--gap);width:var(--width);bottom:clamp(24px,6.32vh,98px);animation:offer-in .35s ease-out}
+#hud .omen:empty{display:none}
+#hud.has-omen[data-layout=wide] .score{top:44%}
+.sign-info{color:var(--tone);text-align:left;width:100%;justify-content:flex-start;text-shadow:0 2px 5px #020610;position:relative}
+.sign-info:before{content:'';position:absolute;inset:-.917em 0;border-top:1px solid currentColor;opacity:.64;mask-image:linear-gradient(90deg,black,transparent)}
+.sign-info:hover{filter:brightness(1.19)}
+.sign-info strong,.sign-place{display:flex;gap:.416em;align-items:center}
+.sign-place{font:600 .913em/1.31 var(--caption);text-transform:uppercase;letter-spacing:.135em}
+.sign-info strong{font:600 1.14em/1.3 var(--serif);margin:.219em 0}
+.sign-info .icon{height:1.247em;width:1.247em}
+.sign-description,.sign-short{display:block;color:#ebf5fb;font-size:.854em;line-height:1.39;text-wrap:pretty}
+.sign-short{display:none}
+#hud.has-omen~#voice{left:50%;top:2vh;bottom:auto;transform:translateX(-50%);width:max-content;max-width:62vw;background:#071324ea;padding:.54em .87em}
+#hud.has-omen~#voice b{display:inline;margin-right:.451em}
+#hud.has-omen[data-layout=compact]~#voice{left:50%;top:calc(var(--ledge) + 1vh);max-width:84vw}
+/* Action selection */
+#hud .turn-panel .offer{--metal:#efcf97}
+.offer:before{pointer-events:none}
+#hud .orders{display:flex;flex-wrap:wrap;gap:.318em;margin:.638em 0 .706em}
+#hud .order{--action:#ffa17c;flex:1;gap:.344em;position:relative;white-space:nowrap;padding:.697em .46em;min-height:36px;background:#0a1522be;border:1px solid #bac9d153;color:#d1dee6;font:600 .876em/1.15 var(--body)}
+#hud .order .icon{width:1.256em;height:1.256em;color:var(--action)}
+#hud .order.ward{--action:#92e8ff}
+#hud .order.recall{--action:#89f3bd}
+#hud .order.chosen,#hud .order:hover{color:var(--action);border-color:currentColor;background:linear-gradient(0deg,color-mix(in srgb,var(--action) 19%,#0d1721) 0%,#08111dd1 100%)}
+#hud .order.chosen:after{content:'';height:2px;background:currentColor;position:absolute;bottom:-1px;inset-inline:1px}
+#hud .offer .trim{color:var(--metal);font-size:.867em;letter-spacing:.119em}
+#hud .offer-actions{gap:.523em;margin-top:.911em}
+#hud .offer .outline{padding:.693em 1.139em;font-size:.885em}
+#hud .offer.recall .outline{padding-inline:.659em}
+#hud .offer.recall .invoke{border-color:#8fecc2;color:#a6f8ce;background:linear-gradient(0deg,#114036bd,#112032ac)}
+#hud .offer :is(.range,.scope-hint){color:var(--v);margin-top:.317em}
+#hud .offer .scope-hint{color:#96f3c9}
+.reserves{display:flex;justify-content:space-between;max-width:18em;gap:.23em;margin-top:.87em;color:var(--v)}
+.reserves span{display:flex;align-items:center;gap:.24em;font:600 .899em/1 var(--caption)}
+.reserves .icon{width:1.36em;height:1.36em}
+/* Duel outcomes always add to 100. The same key is used in the sight. */
+.duel-info{--win-tone:#89ebbe;--block-tone:#99d3f7;--risk-tone:#ff9279;max-width:21em}
+.duel-name{display:flex;gap:.497em;align-items:center;color:#ffe9ca;font:600 .967em/1.414 var(--body);min-height:1.565em}
+.duel-name .icon{width:1.22em;height:1.22em}
+.duel-name em{font:600 .9em/1 var(--caption);text-transform:uppercase;letter-spacing:.112em;color:var(--win-tone);margin-left:auto}
+.odds-rail{display:flex;height:.339em;margin:.543em 0 .469em;overflow:hidden;border-radius:1px}
+.odds-rail i{height:100%;background:var(--win-tone);width:var(--win);border-right:2px solid #061321}
+.odds-rail i+i{background:var(--block-tone);width:var(--block)}
+.odds-rail i+i+i{background:var(--risk-tone);flex:1;border:0}
+.odds-key{display:flex;justify-content:space-between;text-align:center;font:600 .846em/1.3 var(--body);color:#d7e4eb}
+.odds-key span{display:block}
+.odds-key b{display:block;font:600 1.529em/1.064 var(--caption);letter-spacing:.042em;color:var(--win-tone)}
+.odds-key span+span b{color:var(--block-tone)}
+.odds-key span+span+span b,.live-odds.off em{color:var(--risk-tone)}
+.live-odds.off :is(.odds-key,.odds-rail){opacity:.48}
+#hud .offer .warning{font-size:.853em;line-height:1.41;margin-top:.723em;color:#d7e3ed}
+#hud[data-view=eye] .offer h2{display:none}
+#hud[data-view=eye] .live-odds{margin-top:.47em}
+#hud[data-view=eye] .offer .scope-hint{font-size:.844em}
+#hud[data-view=eye][data-step=effect] .turn-panel{display:none}
+#hud.has-bonus .move-record{max-height:15.2vh}
+@media(max-height:665px){#hud.has-bonus .move-record{display:none}}
+/* A result stays above the action and never intercepts a click. */
+.announcement{--tone:var(--gold);position:absolute;top:6.86vh;left:50%;transform:translateX(-50%);display:flex;gap:.822em;align-items:center;justify-content:center;text-align:left;border-block:1px solid color-mix(in srgb,var(--tone) 70%,transparent);padding:.657em 2.023em;min-width:15.8em;max-width:94vw;background:linear-gradient(90deg,#060e1aaa,#060e1afe 23% 77%,#060e1aaa);box-shadow:0 8px 28px #02040a32;pointer-events:none;opacity:0;font-size:1em}
+.announcement .icon{width:2.216em;height:2.216em;flex-shrink:0;color:var(--tone)}
+.announcement .outcome-label{display:block;white-space:nowrap;line-height:1.5;color:#f0f3f9;font-size:.922em}
+.announcement b{display:block;font:650 1.292em/1.27 var(--serif);letter-spacing:.029em;color:var(--tone)}
+#hud .announcement.shown{animation:notice 1.982s ease-out both}
+@keyframes notice{0%{opacity:0;translate:0 -7px}10%,76%{opacity:1;translate:0 0}100%{opacity:0;translate:0 -4px}}
+
+#hud[data-layout=slim].has-omen .score{top:42%;gap:3.2vh}
+#hud[data-layout=slim] .gems small,#hud[data-layout=compact] .gems small{display:none}
+#hud[data-layout=slim] .omen{bottom:4.4vh}
+#hud[data-layout=slim] .sign-description{display:none}
+#hud[data-layout=slim] .sign-short{display:block;font-size:.934em}
+#hud[data-layout=slim] .sign-info strong{font-size:1em}
+#hud[data-layout=slim] .sign-info:before{inset:-.483em 0}
+#hud[data-layout=slim] .order{min-height:32px;font-size:.957em;padding:.569em .338em}
+#hud[data-layout=slim] .offer .outline{font-size:1em;padding:.61em .56em}
+#hud[data-layout=slim] .offer .warning{font-size:.961em}
+#hud[data-layout=slim] .gems i{width:7px;height:7px}
+#hud[data-layout=slim] .preparation{font-size:.897em}
+#hud[data-layout=slim] .duel-name{font-size:1.03em}
+#hud[data-layout=slim] .odds-key{font-size:.984em}
+#hud[data-layout=slim][data-view=eye] .offer .scope-hint{font-size:1em}
+#hud[data-layout=slim][data-view=eye] .turn-panel{bottom:3vh}
+#hud[data-layout=slim].has-bonus .turn-panel{top:54%}
+#hud[data-layout=slim][data-view=eye] .turn-panel{top:auto}
+@media(max-height:390px) and (orientation:landscape){
+  #hud[data-layout=slim] .order .icon{display:none}
+  #hud[data-layout=slim] .offer .trim{display:none}
+  #hud[data-layout=slim] .offer:before{display:none}
+  #hud[data-layout=slim] .orders{margin-block:.436em}
+  #hud[data-layout=slim] .offer .warning{line-height:1.27}
+  #hud[data-layout=slim] .offer-actions{margin-top:.609em}
+  #hud[data-layout=slim] .order{padding:.507em .195em;font-size:.909em;min-height:30px}
+  #hud[data-layout=slim] .offer .outline .icon{display:none}
+}
+#hud[data-layout=compact] .preparation{font-size:.847em;gap:.378em}
+#hud[data-layout=compact] .gems{margin-top:.325em}
+#hud[data-layout=compact] .omen{top:calc(var(--ledge)*.774);bottom:auto;transform:translateY(-50%);width:91.6vw}
+#hud[data-layout=compact] .sign-info>span{display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:0 .723em}
+#hud[data-layout=compact] .sign-info:before{display:none}
+#hud[data-layout=compact] .sign-info strong{font-size:1em}
+#hud[data-layout=compact] .sign-info .sign-description{display:none}
+#hud[data-layout=compact] .sign-info .sign-short{display:block;font-size:.902em}
+#hud[data-layout=compact].has-omen .score,#hud[data-layout=compact].has-omen .play-tools{top:calc(var(--ledge)*.364)}
+#hud[data-layout=compact].has-omen .match-name{display:none}
+#hud[data-layout=compact].has-omen:has(~#voice:not([hidden])) .score{visibility:visible}
+#hud[data-layout=compact] .offer{padding-right:28vw}
+#hud[data-layout=compact] .offer .trim{font-size:.874em}
+#hud[data-layout=compact] .orders{flex-wrap:nowrap;margin:.462em 0}
+#hud[data-layout=compact] .order{min-height:36px;padding:.579em .213em;font-size:.923em}
+#hud[data-layout=compact] .offer h2{font-size:1.157em;margin:.318em 0}
+#hud[data-layout=compact] .offer-actions{flex-direction:column;align-items:stretch}
+#hud[data-layout=compact] .offer .warning{font-size:.9em}
+#hud[data-layout=compact] .offer .scope-hint{font-size:.911em}
+#hud[data-layout=compact] .offer .outline{font-size:.951em;padding:.679em .756em}
+#hud[data-layout=compact] .offer .outline .icon{display:none}
+#hud[data-layout=compact][data-view=eye] .offer .outline{font-size:.895em}
+#hud[data-layout=compact][data-view=eye] .offer .trim{display:none}
+#hud[data-layout=compact][data-view=eye] .turn-panel{border:0}
+#hud[data-layout=compact][data-view=eye] .live-odds{margin:0}
+#hud[data-layout=compact] .odds-key span{font-size:1.04em}
+#hud[data-layout=compact] .announcement{top:calc(var(--ledge)*.18);font-size:.96em}
+@media(max-width:570px){
+  #hud[data-layout=compact] .play-tools .tool:not([data-action=pause]){display:none}
+  #hud[data-layout=compact] .orders:has(:nth-child(3)) .icon{display:none}
+  #hud[data-layout=compact] .offer .outline{padding-inline:.61em}
+  #hud[data-layout=compact][data-view=eye] .offer-actions{max-width:26vw}
+  #hud[data-layout=compact] .duel-name{font-size:.922em}
+}
+@media(max-width:360px),(max-height:720px) and (max-aspect-ratio:1.35){
+  #hud[data-layout=compact] .offer .trim{display:none}
+  #hud[data-layout=compact] .offer .warning{margin-top:.294em;font-size:.855em}
+  #hud[data-layout=compact] .orders{margin:0 0 .381em}
+  #hud[data-layout=compact] .order{min-height:32px;font-size:.862em}
+  #hud[data-layout=compact] .sign-info strong{font-size:.938em}
+  #hud[data-layout=compact] .odds-rail{margin:.3em 0 .338em}
+  #hud[data-layout=compact] .odds-key b{font-size:1.269em;display:inline;margin-right:.14em}
+  #hud[data-layout=compact] .odds-key{font-size:.766em}
+  #hud[data-layout=compact] .offer .outline{font-size:.856em}
+}
+@media(prefers-reduced-motion:reduce){#hud .orders,#hud .offer,#hud .omen{animation:none}}
+
+#hud[data-layout=compact] .announcement{top:calc(var(--ledge)*.5);transform:translate(-50%,-50%);font-size:.926em;padding:.42em .68em;min-width:0;width:max-content;background:#071221f5}
+#hud[data-layout=compact].has-omen .announcement{top:calc(var(--ledge)*.344)}
+#hud[data-layout=compact]:has(.announcement.shown) .score{opacity:0}
+#hud[data-layout=compact][data-view=eye] .announcement{top:16vh}
+#hud[data-layout=compact] .announcement .outcome-label{white-space:normal}
+@media(max-height:720px) and (max-aspect-ratio:1.35){#hud[data-layout=compact] .announcement{padding:.312em .651em;font-size:.876em}}
+#hud:not([data-layout=compact])[data-view=board].has-bonus .turn-panel:before{content:'';position:absolute;inset:-3em -2.1vw;pointer-events:none;background:linear-gradient(95deg,#07112008,#05102188 18%,#0510217b 82%,#05102117);mask-image:linear-gradient(0deg,transparent,black 16% 86%,transparent)}
+#hud[data-view=eye] .turn-panel{pointer-events:auto}
+
+/* Showing a range keeps the controls still as the pointer leaves a target.
+   There is no single probability distribution until a target is selected. */
+.odds-rail.variable i{display:none}
+.odds-rail.variable{height:.339em;background:linear-gradient(transparent 38%,#b2c4d159 38% 61%,transparent 61%)}
+.odds-rail.variable+.odds-key b{letter-spacing:0;font-size:1.369em;line-height:1.19}
+#hud[data-layout=compact]{--size:clamp(12px,min(3.18vw,var(--foot) / 13.67),19px)}
+#hud[data-layout=compact] .offer .outline{padding-inline:.637em}
+#hud[data-layout=compact] .offer .warning{max-width:38em}
+#hud[data-layout=compact] .sign-info .sign-place{letter-spacing:.087em}
+#hud[data-layout=compact] .odds-rail.variable+.odds-key b{display:block}
+#hud[data-layout=slim] .offer.recall .outline{font-size:.945em;padding-inline:.547em}
+@media(max-width:720px){
+  #hud[data-layout=slim] .sign-info .sign-place{letter-spacing:.023em;font-size:.836em}
+  #hud[data-layout=slim] .odds-rail.variable+.odds-key b{font-size:1.152em}
+  #hud[data-layout=slim] .offer.recall .outline{padding-inline:.378em}
+}
+@media(max-width:360px){
+  #hud[data-layout=compact] .offer .outline{padding-inline:.473em}
+  #hud[data-layout=compact] .odds-key b{display:block}
+}
+
+#hud[data-layout=slim] .offer.recall .outline .icon{display:none}
+@media(max-width:760px){#hud[data-layout=slim] .offer.recall .offer-actions{flex-wrap:wrap}}
+@media(max-height:720px) and (min-width:860px){
+  #hud[data-layout=wide] .offer.recall .outline .icon{display:none}
+}
+
+/* Place the result clear of both back ranks, even during a change of sides. */
+#hud:not([data-layout=compact])[data-view=board] .announcement{
+  left:auto;top:17.2vh;right:var(--gap);width:var(--width);min-width:0;gap:.666em;transform:none;
+  padding:.683em .694em .724em;justify-content:flex-start;background:linear-gradient(90deg,#070f1feb,#0713269b);border-top:0;border-bottom-color:#fac6813e;border-left:2px solid var(--tone)}
+#hud:not([data-layout=compact])[data-view=board] .announcement .outcome-label{white-space:normal;flex:1}
+#hud[data-layout=slim][data-view=board] .announcement{top:18.7vh;font-size:.906em}
+#hud .announcement .roll{display:block;--win-tone:#7cdcae;--block-tone:#88ccf6;--risk-tone:#ff876b;margin-top:.535em;min-width:9.8em}
+#hud .announcement .odds-rail{position:relative;overflow:visible;height:4px;margin:.483em 0}
+.announcement .odds-rail:after{content:'';width:5px;height:10px;background:#fff7dc;box-shadow:0 0 0 1.2px #101b27;position:absolute;left:var(--roll);transform:translate(-50%,-3px)}
+.announcement small{display:flex;justify-content:space-between;letter-spacing:.05em;color:#fff1d1;font:600 .883em var(--caption);text-transform:uppercase}
+.announcement small em{font-style:normal;color:#bacfdf}
+#hud:not([data-layout=wide]) .announcement .roll{display:none}
+@media(max-height:640px){#hud[data-layout=wide] .announcement .roll{display:none}}
+
+#hud button.preparation{text-shadow:inherit;text-align:left;justify-content:flex-start}
+#hud button.preparation:hover{color:#fff2ca;text-decoration:underline;text-decoration-color:#bca77799;text-underline-offset:.21em}

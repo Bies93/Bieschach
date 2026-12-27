@@ -52,6 +52,7 @@ export interface Entry {
   check?: boolean
 }
 export interface State extends BoardState {
+  example?:true
   turn: number
   phase: 'player' | 'enemy' | 'over'
   winner?: Side | 'draw'

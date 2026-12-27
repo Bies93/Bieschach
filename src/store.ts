@@ -102,13 +102,13 @@ export class Library {
     this.write()
   }
   save(s:State){
-    if(s.phase==='over')return
+    if(s.example||s.phase==='over')return
     this.progress.state=structuredClone(s)
     this.progress.saveDate=Date.now()
     this.write()
   }
   finish(s:State){
-    if(s.phase!=='over')return
+    if(s.example||s.phase!=='over')return
     const p=this.progress
     delete p.state;delete p.saveDate
     const taken=s.history.filter(m=>m.side==='ivory'?

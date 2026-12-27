@@ -1,7 +1,9 @@
 import Think from './engine/think?worker&inline'
-import {at,coord,roles,unit,type Config,type Difficulty,type Move,type Piece,type Promotion,type Role,type State} from './engine/model'
+import {at,coord,roles,unit,type Bonus,type Config,type Difficulty,type Move,type Piece,type Promotion,type Role,type State} from './engine/model'
 import {movesOf} from './engine/chess'
 import {command,createBattle,finaleCount,resolveBonus} from './engine/battle'
+import {available} from './engine/tactics'
+import {examplePosition} from './example'
 import {chooseBonus,chooseMove} from './engine/opponent'
 import {Screens,element,toggleFullscreen} from './ui/screens'
 import {Gallery} from './ui/gallery'
@@ -40,6 +42,7 @@ export class Game {
   private promotion?:Move[]
   private stopThinking?:()=>void
   private loadingSave?:State
+  private priorSetup?:Config
   private buildingGallery=false
   constructor(){
     this.options()
@@ -174,6 +177,14 @@ export class Game {
       case 'stage':if(sc.page==='brief'&&['0','1','2'].includes(param)){
         sc.config.stage=Number(param);sc.showBrief()
       }break
+      case 'example':{
+        if(!((sc.layer==='guide'&&(sc.page==='title'||sc.page==='brief'))||
+          (sc.battle?.example&&(sc.layer==='pause'||sc.page==='outcome'))))break
+        this.priorSetup??={...sc.config}
+        const s=examplePosition()
+        void this.start(s.config,s)
+        break
+      }
       case 'start':case 'restart':{
         const begin=()=>void this.start({...sc.config,seed:freshSeed()})
         if(this.library.progress.state)sc.confirm('Neue Partie beginnen?',
@@ -194,6 +205,11 @@ export class Game {
       }
       case 'title':case 'leave':this.home();break
       case 'board':this.returnToBoard();break
+      case 'choose':this.choose(param as Bonus);break
+      case 'rally':
+        if(this.active()&&this.hud.board&&this.s.bonus&&
+            (this.flags.choice??this.s.bonus.kind)==='recall'&&this.hud.targets.length===1)this.interact(this.hud.targets[0])
+        break
       case 'skip':if(this.active()&&this.s.bonus&&this.hud.board)void this.bonus(null);break
       case 'promote':{
         const m=this.promotion?.find(m=>m.promote===param as Promotion)
@@ -252,6 +268,7 @@ export class Game {
   }
   home(){
     this.reset()
+    if(this.priorSetup){this.screens.config=this.priorSetup;this.priorSetup=undefined}
     this.screens.title()
     this.sounds.theme('krone')
     this.options()
@@ -378,6 +395,9 @@ export class Game {
       return
     }
     if(e.code==='Space'&&!e.repeat){if(this.s.bonus)this.click('skip');return}
+    if(!e.repeat&&this.s.bonus&&/^Digit[123]$/.test(e.code)){
+      this.choose((['shot','ward','recall'] as const)[Number(e.code.slice(-1))-1]);return
+    }
     const f=this.flags
     if(e.code.startsWith('Arrow')||e.code==='Enter'){
       this.pointLive=false
@@ -387,6 +407,12 @@ export class Game {
       f.cursor=clamp(x+Number(e.code==='ArrowRight')-Number(e.code==='ArrowLeft'),0,7)+
         8*clamp(y+Number(e.code==='ArrowUp')-Number(e.code==='ArrowDown'),0,7)
     }
+  }
+  private choose(kind:Bonus){
+    if(!this.active()||!this.hud.board||!available(this.s).includes(kind))return
+    this.flags.choice=kind
+    this.flags.cursor=undefined
+    this.hud.sync(this.flags)
   }
   private select(p?:Piece){
     if(this.s.bonus)return
@@ -399,7 +425,7 @@ export class Game {
     const s=this.s,w=this.world
     if(s.bonus){
       if(!this.hud.targets.includes(sq))return
-      if(s.bonus.kind==='shot'){
+      if((this.flags.choice??s.bonus.kind)==='shot'){
         this.flags.aiming=sq
         this.flags.cursor=undefined
         w.pointer.set(0,0);w.observer=s.bonus.actor
@@ -443,6 +469,7 @@ export class Game {
   private mark(step:HUDState['step']){
     const f=this.flags
     f.busy=step!=='idle';f.step=step;f.hover=null
+    if(step==='moving'||step==='idle')f.choice=undefined
     if(f.busy){f.cursor=undefined;this.world.selected=null;this.press=undefined}
     this.hud.sync(f)
   }
@@ -454,11 +481,13 @@ export class Game {
     // or repeat a capture even if the animation was still on screen.
     if(s.phase!=='over')this.library.save(s)
     else this.library.finish(s)
-    await this.fx.play(events,aim)
+    await this.fx.play(events,aim,()=>{
+      if(n===this.session)this.hud.announce(s)
+    })
     if(n!==this.session)return false
     this.voices.react(s,events,s.phase==='player'&&!s.bonus)
+    this.flags.aiming=undefined
     if(!this.hud.board){
-      this.flags.aiming=undefined
       this.world.toggleView('board')
       await this.fx.wait(.328*this.fx.scale)
       if(n!==this.session)return false
@@ -476,7 +505,7 @@ export class Game {
   private async bonus(target:number|null,hit=true,aim?:AimInfo){
     if(!this.active())return
     const n=this.session
-    const events=resolveBonus(this.s,target,hit,aim?.head)
+    const events=resolveBonus(this.s,target,hit,aim?.head,this.flags.choice)
     if(!events)return
     if(await this.animate(events,'effect',aim)&&n===this.session)await this.advance(n)
   }
@@ -520,12 +549,15 @@ export class Game {
         return
       }
       if(s.bonus){
-        const {target,hit}=chooseBonus(s)
+        const {target,hit,head,kind}=chooseBonus(s)
+        this.flags.choice=kind
         this.flags.enemyTarget=target??undefined
-        this.mark('enemyBonus')
-        await this.fx.wait(.83)
+        if(target!==null){
+          this.mark('enemyBonus')
+          await this.fx.wait(.94)
+        }
         if(n!==this.session)return
-        const events=resolveBonus(s,target,hit)!
+        const events=resolveBonus(s,target,hit,head,kind)!
         if(!await this.animate(events,'effect'))return
       }else{
         this.mark('thinking')
