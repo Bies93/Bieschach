@@ -395,7 +395,7 @@ export class World {
       else {
         w.unit={...current}
         w.anchor.copy(pos(current.sq))
-        w.directed=false;w.phase=0;w.brace=0;w.aim=0;w.recoil=0;w.slope=0
+        w.directed=false;w.phase=0;w.stroke=0;w.finish=0;w.brace=0;w.aim=0;w.recoil=0;w.slope=0
         if(w.disarmed){
           w.disarmed=false;w.impactSide=0;w.impactBack=1
           const shadow=this.board.shadows.get(id)

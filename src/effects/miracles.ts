@@ -100,6 +100,29 @@ function shield(fx:Director,p:Vector3,colour:number,r:number,duration:number){
     dome.scale.set(v,v*1.196,v)
   },0,()=>{fx.layer.remove(dome);dome.material.dispose()})
 }
+// A pair of narrow incandescent ribbons trails the rotation of a fallen
+// guard. Advance a short window over each helix instead of flashing a ring.
+export function spiral(fx:Director,origin:Vector3,sign:number,tone:number,life:number){
+  const steps=64,sides=5
+  for(const offset of [0,Math.PI]){
+    const path=Array.from({length:17},(_,i)=>{
+      const t=i/16,angle=sign*(t*6.1-.83)+offset,r=.61+.46*t
+      return new Vector3(r*Math.cos(angle),.31+t*1.88,r*Math.sin(angle))
+    })
+    const geo=new TubeGeometry(new CatmullRomCurve3(path),steps,.016,sides,false)
+    const mat=new MeshBasicMaterial({color:tone,depthWrite:false,transparent:true,blending:AdditiveBlending})
+    const arc=new Mesh(geo,mat)
+    arc.position.copy(origin);arc.visible=false
+    fx.layer.add(arc)
+    void fx.motion(life,t=>{
+      const start=Math.floor(steps*clamp((t-.34)/.66)),end=Math.floor(steps*clamp(t/.67))
+      geo.setDrawRange(start*6*sides,(end-start)*6*sides)
+      arc.visible=true
+      mat.opacity=.86*ramp(t,.16,.34)
+    },0,()=>{fx.layer.remove(arc);geo.dispose();mat.dispose()})
+  }
+}
+
 /** Braided arcs made from tightly pinched splines, with a bright core and ragged forks. */
 export function arc(fx:Director,from:Vector3,to:Vector3,color=ice,life=.35,width=.032){
   const length=from.distanceTo(to)

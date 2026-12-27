@@ -2,6 +2,7 @@ import {Euler,Matrix4,Quaternion,Vector3} from 'three'
 import {Joint as J} from './forge'
 import type {Role} from '../engine/model'
 import {seat} from './cuirass'
+import {attacks,musket,type Key,type Stroke,type Finish} from './strikes'
 
 const DIR=new Vector3(),start=new Vector3(),end=new Vector3(),pole=new Vector3(),q=new Quaternion()
 const shoulder=new Vector3(),elbow=new Vector3(),hand=new Vector3(),hinge=new Vector3()
@@ -38,13 +39,39 @@ function arm(m:Matrix4[],i:number,target:Vector3,angle:Quaternion,lift=0){
   bone(J.LElbow+i,elbow,hinge,q)
   bone(J.LHand+i,hand,target,angle)
 }
-export function kingArms(m:Matrix4[],step:number,power:number,windup:number,recoil:number,breath:number,sight=0,slope=0,kick=0){
+function curve(keys:Key[],phase:number){
+  const weight=ease(phase/keys[0][0])*(1-ease((phase-keys.at(-1)![0])/(1-keys.at(-1)![0])))
+  let j=0
+  while(j<keys.length-2&&keys[j+1][0]<phase)j++
+  const a=keys[j],b=keys[j+1],before=keys[j-1]??a,after=keys[j+2]??b
+  const t=clamp((phase-a[0])/(b[0]-a[0]))
+  const sample=(k:number)=>a[k]+(b[k]-a[k])*t*t*(3-2*t)+.5*((b[k]-before[k])*t*(1-t)*(1-t)-(after[k]-a[k])*t*t*(1-t))
+  return {weight,sample}
+}
+function salute(phase:number){
+  return ease((phase-.635)/.16)*(1-ease((phase-.842)/.158))
+}
+
+export function kingArms(m:Matrix4[],step:number,power:number,windup:number,recoil:number,breath:number,sight=0,slope=0,kick=0,phase=0,stroke:Stroke=0,finish:Finish=0){
   const raise=.19*power+.068*windup+.014*step+.006*breath
   // Target points in the rifle's own bind space. Both hands move together.
   aimQ.setFromEuler(rotation.set(.261-.217*power+.139*windup+.118*recoil,
     -1.676-.231*power-.182*windup-.041*step,-.041-.126*windup,'YXZ'))
   point.set(-.262+.049*power,1.167+raise,.285+.149*power-.026*windup-.039*recoil)
   const gun=m[J.Musket].compose(point,aimQ,identity).premultiply(m[J.Chest])
+  if(stroke&&phase>0){
+    const {weight,sample}=curve(musket[stroke-1],phase)
+    point.setFromMatrixPosition(gun).lerp(ray.set(sample(1),sample(2),sample(3)),weight)
+    aimQ.setFromRotationMatrix(gun).slerp(q.setFromEuler(rotation.set(sample(4),sample(5),sample(6),'YXZ')),weight)
+    gun.compose(point,aimQ,identity)
+  }
+  if(finish&&phase>.635){
+    const t=salute(phase)
+    const high=finish===1
+    point.setFromMatrixPosition(gun).lerp(ray.set(-.25,high?1.58:1.12,.38),t)
+    aimQ.setFromRotationMatrix(gun).slerp(q.setFromEuler(rotation.set(high?1.04:-.48,-1.78,high?.29:-.25,'YXZ')),t)
+    gun.compose(point,aimQ,identity)
+  }
   if(sight>0){
     // Pivot to the right shoulder and move the support hand back along the barrel.
     point.setFromMatrixPosition(gun).lerp(ray.set(-.136,1.518+.018*kick,.213-.102*kick),sight)
@@ -60,7 +87,6 @@ export function kingArms(m:Matrix4[],step:number,power:number,windup:number,reco
 
 // Normalized curves are in model space. The end of a blade, the hammer head,
 // and the lance have distinct paths, release frames and follow-through.
-type Key=[number,number,number,number,number,number,number]
 type Blade={path:Key[];axis:Vector3;reach:number}
 const rightSword=new Vector3(-.269,.641,.707).normalize()
 const haft=new Vector3(-.107,1.212,.132).normalize()
@@ -113,23 +139,29 @@ const second:Blade={
     [.86,.303,1.142,.274,-.323,-.723,.639]]
 }
 
-export function strikeArms(m:Matrix4[],role:Exclude<Role,'king'>,phase:number){
+export function strikeArms(m:Matrix4[],role:Exclude<Role,'king'>,phase:number,stroke:Stroke=0,finish:Finish=0){
   const lift=role==='knight'?seat:0
   for(let i=0;i<(role==='queen'?2:1);i++){
-    const blade=i?second:moves[role],keys=blade.path
-    const weight=ease(phase/keys[0][0])*(1-ease((phase-keys.at(-1)![0])/(1-keys.at(-1)![0])))
-    if(weight<.003)return
-    let j=0
-    while(j<keys.length-2&&keys[j+1][0]<phase)j++
-    const a=keys[j],b=keys[j+1],before=keys[j-1]??a,after=keys[j+2]??b
-    const t=clamp((phase-a[0])/(b[0]-a[0]))
-    const sample=(k:number)=>a[k]+(b[k]-a[k])*t*t*(3-2*t)+.5*((b[k]-before[k])*t*(1-t)*(1-t)-(after[k]-a[k])*t*t*(1-t))
+    const blade=i?second:moves[role]
+    const keys=stroke?attacks[i?'offhand':role][stroke-1]:blade.path
+    const {weight,sample}=curve(keys,phase)
+    if(weight<.003)continue
     const wrist=m[J.LHand+i]
     tip.set(sample(4),sample(5),sample(6)).normalize()
     aimQ.setFromUnitVectors(blade.axis,tip)
     aliveQ.setFromRotationMatrix(wrist).slerp(aimQ,weight)
     point.set((i*2-1)*.327,lift+.956,.047).applyMatrix4(wrist)
     point.lerp(ray.set(sample(1),lift+sample(2),sample(3)),weight)
+    if(finish&&phase>.635){
+      const t=salute(phase),d=i?1:-1,high=finish===1
+      // A vertical salute or an outward sweep. The horseman keeps the
+      // lowered point away from his mount, the queen opens both blades.
+      const low=role==='knight'?-.13:role==='bishop'?-.32:-.52
+      const spread=role==='queen'?.69:role==='rook'?.41:.25
+      tip.set(d*(high?spread:.91),high?1:low,high?.14:.32).normalize()
+      aliveQ.slerp(aimQ.setFromUnitVectors(blade.axis,tip),t)
+      point.lerp(ray.set(d*(high?.37:.61),lift+(high?1.67:1.24),high?.34:.26),t)
+    }
     arm(m,i,point,aliveQ,lift)
   }
 }

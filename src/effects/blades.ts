@@ -53,8 +53,9 @@ export class Wake {
   }
   record(w:Warrior){
     const role=w.unit.role,t=w.phase
-    const start=role==='queen'&&this.index===0?.285:.38
-    const end=role==='queen'&&this.index===0?.632:.819
+    const lead=role==='queen'&&this.index===0&&(w.stroke===0||w.stroke===3)
+    const start=lead?.285:.38
+    const end=w.finish?.886:lead?.632:.819
     if(t<start||t>end||this.phases[0]===t){this.surface.visible=t>=start&&t<end&&this.count>1;return}
     const {geometry,material}=this.surface
     this.count=Math.min(span,this.count+1)

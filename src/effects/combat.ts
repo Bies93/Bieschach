@@ -2,6 +2,8 @@ import {AdditiveBlending,Color,DoubleSide,Group,IcosahedronGeometry,Matrix4,Mesh
 import {SpriteMaterial,MeshBasicMaterial} from '../render/display'
 import {plume} from './plume'
 import {release} from './disarm'
+import {Repertoire} from '../render/strikes'
+import {edge} from '../render/duel'
 import {duel,stagger} from './sequences'
 import {volley} from './salvo'
 import * as miracle from './miracles'
@@ -55,6 +57,7 @@ const impactRange={king:.935,pawn:1.324,queen:1.443,rook:1.254,knight:1.775,bish
 const impactY={king:1.398,pawn:1.348,queen:1.414,rook:1.592,knight:1.468,bishop:1.568}
 const turnBy=(from:number,to:number)=>Math.atan2(Math.sin(to-from),Math.cos(to-from))
 export class Director {
+  private repertoire=new Repertoire()
   layer=new Group()
   jobs:Beat[]=[]
   words:Float[]=[]
@@ -290,13 +293,19 @@ export class Director {
     if(!w)return
     const origin=w.anchor.clone(),goal=pos(move.to)
     const victim=e.victim&&world.units.get(e.victim.id)
+    if(victim){
+      const routine=this.repertoire.next(old.role)
+      w.stroke=routine.stroke;w.finish=routine.finish
+    }
+    const discharge=old.role==='king'&&w.stroke===2
+    const seal=old.role==='bishop'&&w.stroke===3
     const knight=old.role==='knight',heavy=old.role==='rook',queen=old.role==='queen'
     // En passant is the one capture in which the casualty is not on the destination.
     const impact=victim?.anchor.clone()??goal
     const direction=impact.clone().sub(origin).normalize()
     const angle=Math.atan2(direction.x,direction.z)
     const dist=goal.distanceTo(origin)
-    const reach=impactRange[old.role]+(victim?.unit.role==='knight'?.254:0)
+    const reach=(discharge?2.14:seal?2.31:old.role==='king'&&w.stroke===1?.83:impactRange[old.role])+(victim?.unit.role==='knight'?.254:0)
     const hit=impact.clone().addScaledVector(direction,victim?-reach:0)
     const startYaw=w.mesh.rotation.y,yaw=turnBy(startYaw,angle)
     const vYaw=victim?.mesh.rotation.y||0
@@ -314,7 +323,9 @@ export class Director {
     const camera:CameraBeat|null=personal?
       {from:new Vector3(),focus:new Vector3(),power:0,side:1,visor:move.id}:
       shot?.cam??null
-    const contact=impact.clone().addScaledVector(direction,-.194).setY(impactY[old.role])
+    const height=impactY[old.role]+(w.stroke===1?-.15:w.stroke===3?-.07:0)
+    const contact=impact.clone().addScaledVector(direction,-.194).setY(height)
+    const cross=new Vector3(direction.z,0,-direction.x)
     const steps=Math.max(2,Math.round(origin.distanceTo(hit)/(knight?1.619:.919)))
     let foot=-1,strike=false,follow=false,landed=false
     w.directed=true
@@ -330,6 +341,10 @@ export class Director {
     await this.motion(duration,t=>{
       const a=move.castle?smooth(t/.69):smooth((t-.05)/(cinematic?(queen?.693:.807):victim?.873:.91))
       w.anchor.lerpVectors(origin,hit,a)
+      if(victim&&w.stroke){
+        const pass=Math.sin(a*Math.PI)
+        w.anchor.addScaledVector(cross,pass*(w.stroke===1?-.16:w.stroke===2?.17:-.38))
+      }
       if(knight){
         const airborne=smooth((t-.069)/(victim?.674:.87))
         w.anchor.y+=Math.sin(airborne*Math.PI)*1.276
@@ -362,16 +377,19 @@ export class Director {
       if(victim&&camera&&shot){
         const stage=clamp((t-startAttack)/(1-startAttack))
         w.phase=.605*stage
+        // Keep the last fraction of the closing step for the thrust itself.
+        if(w.stroke===1&&!knight)w.anchor.addScaledVector(direction,-.21*Math.sin(Math.PI*stage))
         {
           victim.mesh.rotation.y=vYaw+turnBy(vYaw,angle+Math.PI)*smooth((t-.13)/.52)
           victim.looking*=.85
           victim.brace=smooth((t-.391)/.438)
         }
         if(stage>.5&&!strike){
-          this.audio.at(this.world.camera,w.anchor,knight?'cut':old.role==='bishop'?'wing':'blade',.745,heavy?.822:queen?1.423:1.094)
+          const sound=discharge?'ratchet':old.role==='bishop'?'wing':knight||w.stroke===2?'cut':w.stroke===1?'pass':'blade'
+          this.audio.at(world.camera,w.anchor,sound,.745,heavy?.822:queen?1.423:1.094)
           strike=true
         }
-        if(queen&&w.phase>.461&&!follow){
+        if(queen&&(w.stroke===0||w.stroke===3)&&w.phase>.461&&!follow){
           this.burst(contact,gold,37,2.4)
           this.bloom(contact,0xd18aff,1.674,.235)
           this.audio.play('clash',.637,1.405)
@@ -389,6 +407,13 @@ export class Director {
     })
     if(serial!==this.serial)return
     if(victim&&camera&&shot){
+      // Match the sparks to the actual wrist pose at contact. For a double
+      // cut the second blade lands last. Projectiles keep their aim point.
+      if(!seal&&!discharge){
+        const hand=queen?1:0
+        const tip=edge(w.matrices,w.mesh.matrix,old.role,hand,old.role==='king'?(w.stroke===1?0:.28):1,new Vector3())
+        contact.y=clamp(tip.y,.86,1.93)
+      }
       this.audio.at(this.world.camera,w.anchor,'clash',1.115,heavy?.751:random(.853,1.084))
       if(heavy)this.audio.at(this.world.camera,w.anchor,'buckler',.742,.739)
       if(knight)this.audio.at(this.world.camera,w.anchor,'lance',.698,.899)
@@ -396,12 +421,23 @@ export class Director {
       if(old.role==='bishop')this.audio.play('shatter',.36,1.573)
       this.world.shake=heavy?1.164:.677
       const color=old.role==='bishop'?ice:old.side==='ivory'?gold:ember
+      if(discharge||seal){
+        const tip=edge(w.matrices,w.mesh.matrix,old.role,0,1,new Vector3())
+        if(seal){
+          miracle.arc(this,tip,contact,ice,.37,.038)
+          this.audio.play('boltArc',.57,1.23)
+        }else{
+          this.trace(tip,contact,gold,.193)
+          this.bloom(tip,gold,1.42,.22)
+          this.audio.shot('king',.74,0)
+        }
+      }
       if(cinematic){
-        if(old.role==='bishop'){
+        if(old.role==='bishop'&&!seal){
           miracle.arc(this,contact.clone().add(new Vector3(.2,4,-.3)),contact,ice,.38,.037)
           this.wave(impact,1.24,ice,.54)
         }else if(old.role==='king'){
-          this.audio.shot('king',.74,0)
+          if(!discharge)this.audio.play('buckler',.59,.78)
           this.wave(impact,1.53,gold,.45)
         }else if(heavy)this.wave(impact,2.81,0xc58539,.67)
       }
@@ -410,13 +446,29 @@ export class Director {
       this.world.flash(contact,personal?.272:1.04)
       if(heavy||knight)this.wave(impact,1.912,color,.441)
       victim.hit=personal?.292:1
-      release(this,victim,direction,heavy?1.631:knight?1.476:1.142)
+      const impulse=w.finish===2?direction.clone().addScaledVector(cross,Math.sign(shot.take.turn)*.84):direction
+      release(this,victim,impulse,(heavy?1.631:knight?1.476:1.142)*(w.finish===1?1.25:1))
+      if(w.finish===1){
+        this.burst(impact,color,47,2.91)
+        this.audio.play('wing',.47,.83)
+      }else if(w.finish===2){
+        miracle.spiral(this,impact,Math.sign(shot.take.turn),queen?0xbc86ff:color,cinematic?shot.take.recovery*.78:.41)
+        this.audio.play('cut',.51,.86)
+      }
+      let landedFinish=false
       const prev=w.anchor.clone(),facing=victim.mesh.rotation.y
       await this.motion(cinematic?shot.take.recovery:.487,t=>{
         const complete=smooth((t-.367)/.633)
         w.phase=.605+.395*clamp((t-(cinematic?.075:.027))/.88)
-        stagger(victim,impact,direction,facing,t,old.role)
+        stagger(victim,impact,direction,facing,t,old.role,w.finish)
+        if(w.finish===1&&t>=.52&&!landedFinish){
+          landedFinish=true
+          this.wave(victim.anchor,heavy?2.22:1.51,color,.41)
+          this.audio.at(world.camera,victim.anchor,'stomp',.87,.71)
+          this.burst(victim.anchor,color,47,1.92)
+        }
         w.anchor.lerpVectors(prev,goal,complete)
+        if(w.finish===2)w.anchor.addScaledVector(cross,-Math.sign(shot.take.turn)*Math.sin(complete*Math.PI)*.28)
         w.raised=.557*Math.sin(complete*Math.PI)
         w.stride=Math.PI*(steps+complete)
         if(t>.18&&t<.588)this.burst(victim.anchor.clone().setY(1.412-t),color,4,1.747)
@@ -428,7 +480,7 @@ export class Director {
       world.remove(victim.unit.id)
       world.battleCam=null
     }
-    w.anchor.copy(goal);w.raised=0;w.swing=0;w.phase=0;w.directed=false
+    w.anchor.copy(goal);w.raised=0;w.swing=0;w.phase=0;w.stroke=0;w.finish=0;w.directed=false
     if(tower&&towerEnd){tower.anchor.copy(towerEnd);tower.raised=0;tower.directed=false}
   }
   async play(events:Events,aim?:AimInfo,announce=()=>{}) {

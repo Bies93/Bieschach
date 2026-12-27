@@ -4,6 +4,7 @@ import {Joint as J,type Point} from './forge'
 import {pos} from './board'
 import {scales,seat} from './cuirass'
 import {Mantle} from './mantle'
+import type {Stroke,Finish} from './strikes'
 import {kingArms,strikeArms,rangeArms} from './duel'
 import {armory,surfaceDepth,type Lighting} from './light'
 
@@ -35,6 +36,8 @@ export class Warrior {
   ghost=false
   reveal=false
   phase=0
+  stroke:Stroke=0
+  finish:Finish=0
   looking=0
   tilt=0
   glance=0
@@ -102,8 +105,13 @@ export class Warrior {
     const u1=this.phase
     const pulse=(at:number,r:number)=>Math.cos(Math.PI*.5*Math.min(1,Math.abs(u1-at)/r))**2
     const wind=pulse(.378,.36)
-    const drive=p.role==='queen'?.837*pulse(.478,.198)+.841*pulse(.647,.231):pulse(.639,.352)
+    const two=p.role==='queen'&&(this.stroke===0||this.stroke===3)
+    const drive=two?.837*pulse(.478,.198)+.841*pulse(.647,.231):pulse(.639,.352)
     const attack=this.phase>0?drive-.64*wind:this.swing
+    const follow=this.finish===0?0:pulse(.802,.166)
+    const lunge=this.stroke===1?drive*.15:this.stroke===2?-.18*wind+.13*drive:this.stroke===3?.17*wind-.06*drive:0
+    const cut=this.stroke===1?-.39*wind+.14*drive:this.stroke===2?.42*wind-.41*drive:this.stroke===3?-.22*wind+.42*drive:0
+    const flourish=this.finish===1?-follow:follow
     const posture=this.attentive*(1-walking)*(1-this.collapse)
     const retreat=(this.brace*.112+this.hit*.139+this.recoil*.11)*(1-this.collapse)
     const planted=rider?0:Math.min(1,posture*.54+.817*drive+.292*wind+.514*this.aim)
@@ -116,9 +124,9 @@ export class Warrior {
     this.mesh.position.y+=bounce+(rider?.001:-.012*scales[p.role])-buckle*(rider?.241:.057)-stepDown
     this.mesh.rotation.x=-back*buckle*buckle*(rider?.138:.346)+this.hit*(rider?-.047:-.127)
     this.mesh.rotation.z=-side*(.061*recoil+.394*buckle)+buckle*(p.id%2===0?.109:-.109)
-    const lean=(rider?.077:.045)+walking*.169+attack*(rider?.279:p.role==='king'?.249:.317)+duck*.274+posture*.082-retreat-.234*back*recoil+.231*buckle
+    const lean=(lunge+.14*flourish)*(rider?.56:1)+(rider?.077:.045)+walking*.169+attack*(rider?.279:p.role==='king'?.249:.317)+duck*.274+posture*.082-retreat-.234*back*recoil+.231*buckle
     const sightTwist=this.aim*(p.role==='king'?-.792:p.role==='queen'?.063:rider?.126:.286)
-    const twist=(p.role==='queen'?.351*pulse(.45,.162)-.427*pulse(.63,.221):attack*(rider?.184:.338))+
+    const twist=cut+.39*flourish+(two?.351*pulse(.45,.162)-.427*pulse(.63,.221):attack*(rider?.184:.338))+
       (side*.337+back*(p.id%2===0?-.134:.134))*flare
     pivot(b[J.Chest],null,[0,offset+.99,0],lean+breath*.017,twist+a*.084-posture*.139+sightTwist,attack*-.091+Math.sin(phase)*.011+wind*.089,breath*.011-duck*.337)
     pivot(b[J.Root],null,[0,offset+.99,0],.48*lean,.419*twist+.052*a+.38*sightTwist,0,breath*.004-duck*.326)
@@ -139,9 +147,9 @@ export class Warrior {
     pivot(b[J.LHand],b[J.LElbow],[-.326,offset+.963,.039],-reach+.056+attack*.892,0,-.053)
     pivot(b[J.RHand],b[J.RElbow],[.326,offset+.963,.039],-carry-.056,rider?.162+.464*wind:0,.036)
     if(!this.disarmed){
-      if(p.role==='king')kingArms(b,a,nod,wind,casting,breath,this.aim,this.slope,this.recoil)
+      if(p.role==='king')kingArms(b,a,nod,wind,casting,breath,this.aim,this.slope,this.recoil,this.phase,this.stroke,this.finish)
       else if(this.aim>0)rangeArms(b,p.role,this.aim,this.slope,this.recoil)
-      else if(this.phase>0)strikeArms(b,p.role,this.phase)
+      else if(this.phase>0)strikeArms(b,p.role,this.phase,this.stroke,this.finish)
     }
     for (let i=0;i<2;i++) {
       const d=i*2-1
@@ -177,7 +185,7 @@ export class Warrior {
     if (rider) {
       // Pivot at the saddle so that the rider keeps contact when the mount rears.
       const air=Math.min(1,Math.max(0,this.anchor.y*.98))
-      const pitch=.008*breath-wind*.31+drive*.046-air*.082-.157*recoil+.224*buckle+walking*.039*Math.sin(stride*2)
+      const pitch=.008*breath-wind*(this.stroke===2?.45:this.stroke===1?.12:.31)-follow*.16+drive*.046-air*.082-.157*recoil+.224*buckle+walking*.039*Math.sin(stride*2)
       pivot(b[J.Steed],null,[0,1.235,0],pitch,0,0)
       for (let i=0;i<4;i++) {
         const d=i%2===0?-1:1, rear=i>=2

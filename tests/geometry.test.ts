@@ -11,6 +11,8 @@ import {supply,workshop,type Loadout} from '../src/render/loadout'
 import {dress,readHarness,outfit} from '../src/render/cuirass'
 import {Forge,Joint as J,JOINTS} from '../src/render/forge'
 import {Warrior} from '../src/render/rig'
+import {edge} from '../src/render/duel'
+import {Repertoire,type Routine} from '../src/render/strikes'
 import {roster} from '../src/engine/model'
 import type {Lighting} from '../src/render/light'
 const model=(stem:string)=>{
@@ -128,4 +130,64 @@ test('Zugbrücke mit Scharnier, Fahrbahn und mitbewegten Ketten',()=>{
     assert.deepEqual([...ids],[0,10,11])
     g.dispose()
   }
+})
+
+test('Zwölf Kombinationen je Rolle ohne direkte Wiederholung, auch am Zykluswechsel',()=>{
+  for(const rng of [()=>0,()=>.999,Math.random]){
+    const rep=new Repertoire(rng)
+    for(const role of roster){
+      let last:Routine|undefined
+      for(let cycle=0;cycle<24;cycle++){
+        const pairs=new Set<string>()
+        for(let i=0;i<12;i++){
+          const beat=rep.next(role)
+          assert.notEqual(beat.stroke,last?.stroke)
+          assert.notEqual(beat.finish,last?.finish)
+          pairs.add(beat.stroke+'-'+beat.finish)
+          last=beat
+        }
+        assert.equal(pairs.size,12)
+      }
+    }
+  }
+})
+test('24 verschiedene Angriffe, drei Ausgänge, stabile Gelenke und Kontakt im Zielbereich',()=>{
+  const base=model('corvus-2'),horse=model('sturmwind-2')
+  const range={pawn:1.324,rook:1.254,queen:1.443,knight:1.775,bishop:1.731,king:.935}
+  for(const role of roster){
+    const kit=outfit(role,2)
+    const body=dress(base,role,2,horse,kit,true)
+    const w=new Warrior({id:2,role,side:'onyx',sq:35,moved:false},body,{} as Lighting,true)
+    w.mesh.rotation.y=0
+    w.anchor.set(0,0,0)
+    const wind=new Set<string>()
+    const tip=(k=1)=>edge(w.matrices,w.mesh.matrix,role,role==='queen'?1:0,k,new Vector3())
+    const signature=()=>tip().toArray().map(n=>n.toFixed(2)).join('/')
+    for(const stroke of [0,1,2,3] as const){
+      w.stroke=stroke
+      const end=new Set<string>()
+      for(const finish of [0,1,2] as const){
+        w.finish=finish
+        for(const phase of [0,.15,.36,.5,.605,.7,.81,.92,1]){
+          w.phase=phase;w.tick(1,.016)
+          assert(w.matrices.every(m=>m.elements.every(Number.isFinite)),role+' pose')
+          if(phase===.36)wind.add(signature())
+          if(phase===.81)end.add(signature())
+          if(phase===.605){
+            if(role==='king'&&stroke===2||role==='bishop'&&stroke===3)continue
+            let gap=Infinity
+            for(let i=0;i<=20;i++){
+              const p=tip(i/20)
+              if(p.y>.83&&p.y<1.95)gap=Math.min(gap,Math.hypot(p.x,p.z-range[role]))
+            }
+            assert(gap<.44,role+' '+stroke+' gap '+gap)
+          }
+        }
+      }
+      assert.equal(end.size,3,role+' finish '+stroke)
+    }
+    assert.equal(wind.size,4,role+' wind')
+    w.dispose();body.dispose();kit.dispose()
+  }
+  base.dispose();horse.dispose()
 })
