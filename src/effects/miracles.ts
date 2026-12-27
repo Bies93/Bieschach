@@ -5,6 +5,7 @@ import {sigil,prism} from '../render/omens'
 import {clamp,ease,type CameraBeat} from '../render/world'
 import {type BattleEvent} from '../engine/model'
 import type {Director} from './combat'
+import type {Warrior} from '../render/rig'
 
 type Event<K extends BattleEvent['kind']>=Extract<BattleEvent,{kind:K}>
 const gold=0xffc252,ice=0x5bddff,blood=0xff6234
@@ -14,6 +15,7 @@ const ramp=(t:number,inTime=.26,outTime=.26)=>smooth(t/inTime)*smooth((1-t)/outT
 
 function view(fx:Director,center:Vector3,radius=3.63,height=1.48,front=1):CameraBeat{
   const w=fx.world
+  radius=Math.max(radius,3.45*w.height/w.width)
   // Prefer a free aisle between two miniatures over filming through a nearby shoulder.
   let best=Infinity,from=center.clone().add(new Vector3(0,height,radius))
   for(const a of [.448,-.557,.883,-.955,0,1.3,-1.31,2.4,-2.36,Math.PI]){
@@ -35,8 +37,31 @@ function view(fx:Director,center:Vector3,radius=3.63,height=1.48,front=1):Camera
   return {focus:center,from,power:0,side:front}
 }
 function engage(fx:Director,cam:CameraBeat){
-  if(fx.cinematic&&fx.world.width>593)fx.world.battleCam=cam
+  if(fx.cinematic)fx.world.battleCam=cam
   return ()=>{if(fx.world.battleCam===cam)fx.world.battleCam=null}
+}
+// A close cut to the target, with a short pull-back on recoil. The same
+// subject remains visible on a counter even if it was the first-person rig.
+export function reaction(fx:Director,body:Warrior,origin:Vector3,axis:Vector3,head:boolean){
+  if(!fx.cinematic)return
+  const w=fx.world,horse=body.unit.role==='knight'
+  const height=horse?1.51:head?1.54:1.22
+  const center=origin.clone().setY(height)
+  const cam=view(fx,center,horse?4.65:head?2.64:3.42,.22,body.unit.side==='ivory'?-1:1)
+  const away=cam.from.clone().sub(center).normalize()
+  const right=new Vector3(away.z,0,-away.x)
+  const radius=cam.from.distanceTo(center)
+  const sign=axis.dot(right)>0?1:-1
+  cam.subjects=[body.unit.id];cam.aperture=1.03;cam.power=1
+  const close=engage(fx,cam)
+  function frame(t:number){
+    const a=w.pauseFx?0:smooth(t)
+    const reach=Math.max(radius+a*(head?1.62:.65),(horse?3.25:2.42)*w.height/w.width)
+    cam.focus.copy(body.anchor).setY(height+body.anchor.y-.49*a)
+    cam.from.copy(cam.focus).addScaledVector(away,reach).addScaledVector(right,sign*(a-.5)*.79)
+  }
+  frame(0)
+  return {frame,close}
 }
 function runes(fx:Director,center:Vector3,color:number,radius:number,life:number,delay=0){
   const rune=sigil(color,radius)
@@ -124,13 +149,16 @@ export async function eventLight(fx:Director,e:Event<'promotion'|'ward'|'summon'
     shield(fx,core,tone,1.118,.742)
     fx.audio.play('ward',.748,1.22)
     fx.burst(core,tone,46,1.752)
-    await fx.wait(.721)
+    const cam=view(fx,core,4.03,.64,p.side==='ivory'?-1:1)
+    cam.subjects=[p.id];cam.aperture=.7
+    await fx.motion(.721,t=>{cam.power=1;cam.fov=46-5*smooth(t)},0,engage(fx,cam))
     return
   }
   if(e.kind==='summon'){
     if(!w.units.has(p.id))w.add(p)
     const guy=w.units.get(p.id)!
     const camera=view(fx,core,3.942,1.027,p.side==='ivory'?-1:1)
+    camera.subjects=[p.id];camera.aperture=.78
     const release=engage(fx,camera)
     fx.audio.play('portal',.736,1.46)
     arc(fx,pos(e.origin,1.634),core,tone,.594,.031)
@@ -139,7 +167,7 @@ export async function eventLight(fx:Director,e:Event<'promotion'|'ward'|'summon'
     for(let i=0;i<3;i++)halo(fx,tile,tone,1.031-i*.171,2.38,.678,.161*i)
     fx.burst(tile,tone,68,1.98)
     await fx.motion(1.13,t=>{
-      camera.power=ramp(t,.261,.29)
+      camera.power=1;camera.fov=49-7*smooth(t)
       guy.emerge=.08+.92*smooth((t-.127)/.56)
       if(t<.44)fx.burst(tile,tone,2,1.64)
     },0,release)
@@ -151,14 +179,17 @@ export async function eventLight(fx:Director,e:Event<'promotion'|'ward'|'summon'
   fx.burst(core,gold,48,1.996)
   // Swap the actual mesh at the peak of the flare.
   let changed=false
+  const coronation=view(fx,core,3.94,.27,p.side==='ivory'?-1:1)
+  coronation.subjects=[p.id];coronation.aperture=.75
   await fx.motion(.881,t=>{
+    coronation.power=1;coronation.fov=39+7*smooth(t)
     if(t>.4&&!changed){
       changed=true
       fx.bloom(core,gold,2.681,.373)
       w.remove(p.id)
       w.add(p)
     }
-  })
+  },0,engage(fx,coronation))
 }
 
 // Follow the return fire all the way back to the attacker. Leave the
@@ -176,8 +207,10 @@ export async function clash(fx:Director,e:Event<'clash'>,active:()=>boolean,anno
   const close=()=>{if(body)body.brace=0}
   void fx.motion(.536,t=>{if(body)body.brace=.82*(1-smooth(t))},0,close)
   if(!returns){
+    const shieldCam=view(fx,from,3.83,.38,e.defender.side==='ivory'?-1:1)
+    shieldCam.subjects=[e.defender.id];shieldCam.aperture=.77
     announce()
-    await fx.wait(.508)
+    await fx.motion(fx.cinematic?.76:.508,t=>{shieldCam.power=1;shieldCam.fov=38+9*smooth(t)},0,engage(fx,shieldCam))
     return
   }
   await fx.wait(.217)
@@ -234,12 +267,14 @@ export async function rite(fx:Director,e:Event<'rune'>,active:()=>boolean,announ
     fx.audio.at(w.camera,goal,'boltArc',.822,1.164)
     arc(fx,cloud,goal,tone,.566,.065)
     shield(fx,goal,tone,.884,.369)
-    await fx.wait(.138)
+    const lightning=view(fx,goal,4.12,.84,p.side==='ivory'?-1:1)
+    lightning.subjects=[p.id];lightning.aperture=.65
+    await fx.motion(fx.cinematic?.32:.138,t=>{lightning.power=1;lightning.fov=54-smooth(t)*11},0,engage(fx,lightning))
     if(!active())return
     w.flash(goal,1.269);w.shake=.69
     fx.bloom(goal,tone,4.568,.278);fx.wave(goal,2.172,tone)
-    fx.hurtPiece({kind:'damage',piece:p,cause:'enemy',head:false},source)
-    await fx.wait(.567)
+    const duration=fx.hurtPiece({kind:'damage',piece:p,cause:'enemy',head:false},source)
+    await fx.wait(duration??.567)
     return
   }
   if(sign==='swap'&&e.other){

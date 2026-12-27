@@ -194,7 +194,7 @@ export class Screens {
       select('quality','Grafik',[['auto','Automatisch'],['speed','Leistung'],['high','Hoch'],['ultra','Ultra']])+
       select('speed','Animationen',[['0.8','Genuss · 0,8×'],['1','Normal · 1×'],['1.55','Schnell · 1,55×'],['2.3','Blitz · 2,3×']])+
       check('emblems','Figurensymbole am Brett')+select('marks','Hilfen auf Knappe',[['both','Ziele + Angriffe'],['moves','Nur Ziele'],['none','Aus']])+
-      check('camera','Nahaufnahmen beim Schlagen')+check('shake','Kameraerschütterung')+
+      check('camera','3D-Kampfsequenzen')+check('shake','Kameraerschütterung')+
       check('aimAssist','Großzügige Trefferzone')+check('performance','Bildrate anzeigen')+'</div><div class="list"><h3>Ton und Stimmen</h3>'+
       scale('music','Musik')+scale('effects','Effekte')+scale('voices','Stimmen')+scale('ambience','Umgebung')+
       check('mute','Stummschalten')+check('subtitles','Untertitel')+backups+

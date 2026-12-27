@@ -91,7 +91,7 @@ test('Alte Speicherplätze bleiben erhalten, die neue Version übernimmt Punkte 
   assert.equal(l.progress.wins,2)
   assert.equal(l.progress.state,undefined)
   assert.equal(l.options.quality,'high')
-  assert.equal(l.options.camera,false)
+  assert.equal(l.options.camera,true)
   assert.equal('help' in l.options,false)
   assert.equal(l.options.voices,.81)
   l.save(build())
@@ -170,4 +170,16 @@ test('Die Beispielstellung erlaubt drei verschiedene Duellausgänge und berührt
     assert.deepEqual(db.data,before)
   }
   assert.deepEqual(outcomes,new Set(['hit','counter','block']))
+})
+
+test('Kampfsequenzen starten auch mit alten Einstellungen und bleiben abschaltbar',()=>{
+  const db=memory()
+  assert.equal(new Library(db).options.camera,true)
+  db.setItem('koenigsfall.3.options',JSON.stringify({camera:false,speed:1.55}))
+  const l=new Library(db)
+  assert.equal(l.options.camera,true)
+  assert.equal(l.options.speed,1.55)
+  l.options.camera=false
+  l.write()
+  assert.equal(new Library(db).options.camera,false)
 })

@@ -4,6 +4,7 @@ import {spawn} from 'node:child_process'
 import {performance} from 'node:perf_hooks'
 
 const cases={
+  scenes:'Kampfsequenzen aller Figuren',
   first:'Zwei Varianten, Taktikbrett und Onyx',
   navigation:'Schachzüge, Tastatur und Schwierigkeit',
   layout:'Aktionsflächen auf 28 Bildschirmgrößen',

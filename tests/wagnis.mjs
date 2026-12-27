@@ -26,10 +26,13 @@ async function resize(p,width,height){
 await verify(async p=>{
   await open(p)
   for(const [seed,part,result] of [[11522,'body','block'],[11522,'head','hit'],[15240,'body','counter']]){
-    await load(p,{config:{seed},moves:['e2e4','d7d5','b1c3'],speed:1})
+    await load(p,{config:{seed},moves:['e2e4','d7d5','b1c3'],speed:1,camera:true})
     await shoot(p,part)
     await p.waitForSelector('.announcement.shown')
-    await p.waitForTimeout(244)
+    await p.waitForFunction(()=>{
+      const g=window.__kf
+      return g.world.battleCam?.subjects?.length===1&&g.world.battleCam.focus.y>.65
+    },undefined,{timeout:5500})
     await ss(p,'duel-'+result)
     await round(p,4)
     const s=await state(p),action=s.history[2].bonus
@@ -67,7 +70,7 @@ await verify(async p=>{
   await ss(p,'rally')
   await round(p,2)
   for(const [kind,name] of [['swap','Maskenball'],['storm','Blitzschlag'],['turncoat','Überläufer'],['crown','Krönung']]){
-    await load(p,{rune:['e4',kind],loaded:true,speed:1})
+    await load(p,{rune:['e4',kind],loaded:true,speed:1,camera:true})
     assert.equal(await p.locator('.sign-info strong').textContent(),name)
     await p.waitForTimeout(635)
     await ss(p,'sign-'+kind)

@@ -26,7 +26,7 @@ export interface Progress {
 }
 const base:Prefs={
   music:.4,effects:.69,voices:.81,ambience:.55,subtitles:true,mute:false,
-  quality:'auto',speed:1,shake:true,camera:false,marks:'both',emblems:true,aimAssist:true,performance:false
+  quality:'auto',speed:1,shake:true,camera:true,marks:'both',emblems:true,aimAssist:true,performance:false
 }
 const root='koenigsfall.3.',priorSlot='koenigsfall.2.',legacy='koenigsfall.1.'
 const blank=():Progress=>({wins:0,kills:0,record:0})
@@ -44,9 +44,9 @@ export class Library {
     try{this.storage=local??localStorage}catch{this.persistent=false;return}
     const o=this.read('options')??this.read('options',priorSlot)
     this.options=readPrefs(o??this.read('options',legacy),base)
-    // The old cinematic camera swept down after every capture. Keep the new
-    // board steady on first launch, even for returning players.
-    if(!o)this.options.camera=false
+    // Older saves wrote camera:false even when the option was never touched.
+    // Once the new scenes have been seen, honour an explicit opt-out.
+    if(!o||typeof o!=='object'||!('scenes' in o))this.options.camera=true
     const live=this.read('victories')
     const slot=live===undefined?priorSlot:root
     const p=live===undefined?this.read('victories',slot):live
@@ -88,7 +88,7 @@ export class Library {
       if(this.previous&&save!==this.previous)this.storage.setItem(root+'safe',this.previous)
       this.storage.setItem(root+'victories',save)
       this.previous=save
-      this.storage.setItem(root+'options',JSON.stringify(this.options))
+      this.storage.setItem(root+'options',JSON.stringify({...this.options,scenes:1}))
       this.persistent=true
     }catch{this.persistent=false}
   }

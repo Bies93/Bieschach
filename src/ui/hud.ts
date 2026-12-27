@@ -35,6 +35,7 @@ const color={gold:'#ffdc8a',blue:'#85eeff',red:'#ff9473',light:'#fff4d8'}
 const marker={shot:color.red,ward:color.blue,recall:'#86ffd0'}
 const details=(m:Entry)=>{
   if(m.twist)return runeText(m.twist)
+  if(m.move.castle&&!m.bonus)return 'König '+coord(m.move.to)+' · Turm '+coord(m.move.castle.to)
   if(!m.bonus)return m.capture?roles[m.capture]+' geschlagen':''
   return bonusText(m.bonus)
 }
@@ -167,7 +168,13 @@ export class HUD{
     const selection=selected&&ready&&!b?'<div class="selected-role '+selected.side+'">'+icon(selected.role)+roles[selected.role]+' <b>'+coord(selected.sq)+'</b></div>':''
     let label=side==='ivory'?'Dein Zug':'Onyx zieht'
     let sub=(company&&ready&&!b?preparation(s):'')+selection
-    if(f.step==='moving')label=side==='ivory'?'Elfenbein zieht':'Onyx zieht'
+    if(f.step==='moving'){
+      label=side==='ivory'?'Elfenbein zieht':'Onyx zieht'
+      if(entry?.move.castle){
+        label=entry.move.to<entry.move.from?'Lange Rochade':'Kurze Rochade'
+        sub='<p>'+details(entry)+'</p>'
+      }
+    }
     if(f.step==='thinking')label='Onyx überlegt'
     if(f.step==='effect'){
       label=entry?.bonus?bonusNames[entry.bonus.kind]:'Zug beendet'
@@ -331,10 +338,14 @@ export class HUD{
     const entry=last(s),m=entry?.move
     const idle=!f.busy&&s.phase==='player'
     const b=s.bonus,kind=f.choice??b?.kind
-    if(m&&!b){
+    if(m&&(!b||m.castle)){
       const tint=entry.side==='ivory'?color.gold:color.red
       this.tile(m.from,tint,'20',1.18)
       this.tile(m.to,tint,'36',1.41)
+      if(m.castle){
+        this.tile(m.from+(m.to<m.from?-4:3),tint,'20',1.18)
+        this.tile(m.castle.to,tint,'36',1.41)
+      }
     }
     if(s.rune&&s.phase!=='over'&&f.step!=='moving')this.markRune(s)
     this.markImpact()
@@ -370,7 +381,7 @@ export class HUD{
     }
     for(const u of w.units.values()){
       const p=u.unit
-      if(u.collapse>.1||!u.mesh.visible||u.emerge<.68||u.raised>.04||u.phase>0)continue
+      if(u.directed||u.collapse>.1||!u.mesh.visible||u.emerge<.68||u.raised>.04||u.phase>0)continue
       const cell=this.cells[p.sq],d=clamp(cell.size*(p.role==='pawn'?.381:.448),16,57)
       const x=cell.x+cell.size*.242,y=cell.y+cell.size*.169
       paintPiece(c,p,x,y,d,this.dpr,this.prefs.emblems||p.id===w.selected)
@@ -435,7 +446,7 @@ export class HUD{
     const regular=this.board&&w.tactical>.943&&!w.battleCam
     this.root.classList.toggle('cinematic',!!w.battleCam)
     if(regular)this.tactics(f)
-    else if(!this.board&&w.tactical<.085)this.sight(f)
+    else if(!w.battleCam&&!this.board&&w.tactical<.085)this.sight(f)
     else{this.roleLabel.textContent='';this.cursorKey=''}
     const label=this.prefs.performance?Math.round(w.stats.fps)+' FPS':''
     if(label!==this.stats.textContent)this.stats.textContent=label

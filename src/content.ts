@@ -77,7 +77,7 @@ export const guide=[
     ['Maskenball','Zwei gegnerische Figuren verschiedener Art tauschen die Plätze. Könige und geschützte Figuren sind sicher. Ohne passendes Ziel bleibt die Magie aus.']
   ]},
   {name:'Schach',icon:'knight',lines:[
-    ['Rochade','Ziehe den König zwei Felder zum Turm. Beide müssen noch ungezogen und der Weg frei sein. Auf dem Startfeld, dem überquerten Feld und dem Zielfeld darf kein gegnerischer Angriff liegen.'],
+    ['Rochade','Lang zieht Weiß Ke1–c1 und Ta1–d1. Auch b1 muss frei sein. Kurz zieht Weiß Ke1–g1 und Th1–f1. Für Schwarz gilt Reihe 8. Beide Figuren müssen ungezogen sein, der Weg frei und alle drei Königsfelder sicher.'],
     ['En passant','Landet ein gegnerischer Bauer durch seinen Doppelschritt neben deinem Bauern, darfst du ihn im direkt folgenden Zug auf dem übersprungenen Feld schlagen.'],
     ['Umwandlung','Erreicht ein Bauer die letzte Reihe, wählst du Dame, Turm, Läufer oder Springer. Die Verwandlung gehört zum Zug.'],
     ['Knappe','Nur auf dieser Stufe siehst du erlaubte Zielfelder und die aktuellen Angriffe der gewählten Figur oder auf sie. Unter Einstellungen kannst du die Linien oder alle Hilfen abschalten.']

@@ -2,7 +2,7 @@ import {Vector3,type Texture} from 'three'
 import {pos} from '../render/board'
 import {edge} from '../render/duel'
 import {eyeHeight} from '../render/cuirass'
-import {clamp,ease} from '../render/world'
+import {clamp,ease,type CameraBeat} from '../render/world'
 import {roles,coord,type BattleEvent} from '../engine/model'
 import type {Director} from './combat'
 import {Cinder} from './plasma'
@@ -46,9 +46,28 @@ export async function volley(fx:Director,e:Extract<BattleEvent,{kind:'volley'}>,
   }
   const pan=clamp(w.screen(origin).x/w.width*2-1,-.863,.863)
   fx.audio.play(caster?'wing':role==='king'?'bolt':'metal',.509,1.291,pan)
-  const close=()=>missile.dispose()
-  const rise=.266
+  // Frame the original shooter even when the engine has already resolved
+  // a counter. Cut to the actual victim only when the projectile arrives.
+  const axis=delta.clone().setY(0).normalize()
+  const side=new Vector3(axis.z,0,-axis.x)
+  const camera:CameraBeat={focus:origin.clone(),from:new Vector3(),power:1,side:1,
+    subjects:shooter?[shooter.unit.id]:[],aperture:.67,fov:44}
+  function track(t:number){
+    if(!fx.cinematic||!shooter)return
+    const part=w.pauseFx?0:smooth(t)
+    const reach=Math.max(role==='knight'?4.43:3.61,3.15*w.height/w.width)
+    camera.focus.copy(origin).addScaledVector(axis,.46+part*.29)
+    camera.from.copy(camera.focus).addScaledVector(axis,-reach*(.42+.32*part)).addScaledVector(side,reach*(.94-.22*part))
+    camera.from.y+=.48+.49*part
+    w.battleCam=camera
+  }
+  const close=()=>{
+    missile.dispose()
+    if(w.battleCam===camera)w.battleCam=null
+  }
+  const rise=fx.cinematic?.592:.266
   await fx.motion(rise,t=>{
+    track(t*.68)
     if(shooter){
       shooter.mesh.rotation.y=yaw+turn*smooth(t*1.629)
       shooter.looking=look*(1-smooth(t*1.966))
@@ -78,6 +97,7 @@ export async function volley(fx:Director,e:Extract<BattleEvent,{kind:'volley'}>,
   const duration=clamp(distance*.019,.174,.329)
   missile.visible=true
   await fx.motion(duration,t=>{
+    track(.68+.32*t)
     if(shooter){
       shooter.recoil=Math.sin(Math.PI*clamp(t*1.526))**2
       shooter.aim=1-.561*smooth((t-.379)*1.612)

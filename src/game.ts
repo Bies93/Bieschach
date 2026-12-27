@@ -1,6 +1,6 @@
 import Think from './engine/think?worker&inline'
 import {at,coord,roles,unit,type Bonus,type Config,type Difficulty,type Move,type Piece,type Promotion,type Role,type State} from './engine/model'
-import {movesOf} from './engine/chess'
+import {movesOf,Position} from './engine/chess'
 import {command,createBattle,finaleCount,resolveBonus} from './engine/battle'
 import {available} from './engine/tactics'
 import {examplePosition} from './example'
@@ -438,6 +438,14 @@ export class Game {
     }
     const piece=at(s,sq),picked=w.selected!=null?unit(s,w.selected):undefined
     if(picked?.sq===sq){this.select();return}
+    if(picked?.role==='king'&&picked.side==='ivory'&&picked.sq===4&&(sq===2||sq===6)&&piece?.side!=='ivory'){
+      const reason=new Position(s).castleProblem('ivory',sq)
+      if(reason){
+        this.sounds.play('lock',.33,.717)
+        this.screens.toast('Rochade nicht möglich',reason,'red',2300)
+        return
+      }
+    }
     if(piece?.side==='ivory'){this.select(piece);return}
     if(!picked||picked.side!=='ivory'){this.select(piece);return}
     const options=movesOf(s,picked).filter(m=>m.to===sq)

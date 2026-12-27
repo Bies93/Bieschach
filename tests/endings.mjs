@@ -2,6 +2,21 @@ import {open,tap,button,load,verify,ss,settled,round,state} from './play.mjs'
 import assert from 'node:assert/strict'
 await verify(async p=>{
   await open(p,'custom')
+  await load(p,{units:'Ke1 Ra1 Qb1 ke8 rh8'})
+  await tap(p,'e1');await tap(p,'c1')
+  await p.getByText('Dame auf b1 blockiert den Weg.').first().waitFor({timeout:3500})
+  assert.equal((await state(p)).history.length,0)
+  await load(p,{units:'Ke1 Ra1 ke8 rh8',speed:.8})
+  await tap(p,'e1');await tap(p,'c1')
+  await p.waitForFunction(()=>{
+    const w=window.__kf.world,r=w.units.get(2)
+    return r.directed&&r.raised>.2&&r.anchor.x>-8.7&&r.anchor.x< -1.25
+  })
+  await p.waitForFunction(()=>window.__kf.flags.step!=='moving')
+  assert.deepEqual(await p.evaluate(()=>[1,2].map(i=>{
+    const u=window.__kf.world.units.get(i)
+    return [u.unit.sq,u.anchor.x,u.anchor.z]
+  })),[[2,-3.75,8.75],[3,-1.25,8.75]])
   const classic={mode:'custom'}
   await load(p,{config:classic,units:'Ke1 Ra1 Rh1 ke8 rh8'})
   await tap(p,'e1')

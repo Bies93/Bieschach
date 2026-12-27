@@ -60,7 +60,7 @@ export class Scope {
     this.scene.add(this.mechanism,this.glass)
   }
   update(w:World){
-    const zoom=w.tactical<.1&&w.scope>.011&&!w.hideArm?w.scope:0
+    const zoom=!w.battleCam&&w.tactical<.1&&w.scope>.011&&!w.hideArm?w.scope:0
     this.mechanism.visible=zoom>.353
     if(zoom<.01)return false
     const u=this.glass.material.uniforms

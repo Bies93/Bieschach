@@ -2,12 +2,12 @@ import {AdditiveBlending,Color,DoubleSide,Group,IcosahedronGeometry,Matrix4,Mesh
 import {SpriteMaterial,MeshBasicMaterial} from '../render/display'
 import {plume} from './plume'
 import {release} from './disarm'
+import {duel,stagger} from './sequences'
 import {volley} from './salvo'
 import * as miracle from './miracles'
 import {Cinder} from './plasma'
 import {prism,sigil} from '../render/omens'
 import {armTrails,Wake} from './blades'
-import type {Warrior} from '../render/rig'
 import {haloTexture} from '../render/citadel'
 import {surfaceDepth} from '../render/light'
 import {pos} from '../render/board'
@@ -54,32 +54,6 @@ const beam=new PlaneGeometry(1,1)
 const impactRange={king:.935,pawn:1.324,queen:1.443,rook:1.254,knight:1.775,bishop:1.731}
 const impactY={king:1.398,pawn:1.348,queen:1.414,rook:1.592,knight:1.468,bishop:1.568}
 const turnBy=(from:number,to:number)=>Math.atan2(Math.sin(to-from),Math.cos(to-from))
-function duelCamera(world:World,actor:Warrior,victim:Warrior,hit:Vector3,forward:Vector3){
-  const focus=hit.clone().lerp(victim.anchor,.489)
-  focus.y=actor.unit.role==='knight'||victim.unit.role==='knight'?1.241:1.092
-  const side=new Vector3(forward.z,0,-forward.x)
-  const from=new Vector3()
-  let highScore=-Infinity
-  for(const d of [1,-1])for(const offset of [.218,-.413,.607,-.681,.013]){
-    const axis=side.clone().multiplyScalar(d).addScaledVector(forward,offset).normalize()
-    const candidate=focus.clone().addScaledVector(axis,actor.unit.role==='knight'?4.839:4.353)
-    candidate.y=1.936
-    let score=1-Math.abs(offset)*.381+axis.z*.514-.016*(Math.abs(candidate.x)+Math.abs(candidate.z))
-    for(const w of world.units.values()){
-      if(w===actor||w===victim)continue
-      const rel=w.anchor.clone().setY(focus.y).sub(focus)
-      const depth=axis.dot(rel)
-      if(depth<.041||depth>5.285)continue
-      const sideDist=Math.abs(axis.x*rel.z-axis.z*rel.x)
-      const clearance=(w.unit.role==='knight'?1.182:.836)+.926*clamp(1-depth/4.2)
-      if(sideDist<clearance)score-=1+3.4*(clearance-sideDist)
-    }
-    if(score>highScore){highScore=score;from.copy(candidate)}
-  }
-  if(highScore<-.473)from.y+=Math.min(3.2,1.3-highScore*.642)
-  return {from,focus,power:0,side:1}
-}
-
 export class Director {
   layer=new Group()
   jobs:Beat[]=[]
@@ -298,10 +272,17 @@ export class Director {
     }
     const direction=source?w.anchor.clone().sub(source):new Vector3()
     release(this,w,direction,e.cause==='enemy'?1.142:1)
-    void this.motion(.487,t=>{
-      w.collapse=t
+    const origin=w.anchor.clone(),yaw=w.mesh.rotation.y
+    const end=miracle.reaction(this,w,origin,direction,e.head)
+    const duration=this.cinematic?1.06:.487
+    direction.setY(0).normalize()
+    w.directed=true
+    void this.motion(duration,t=>{
+      stagger(w,origin,direction,yaw,t)
+      end?.frame(t)
       if(t>.231&&t<.594)this.burst(w.anchor.clone().setY(t*2.35),color,3,1.52)
-    })
+    },0,()=>{w.directed=false;end?.close()})
+    return duration
   }
   async move(e:Extract<BattleEvent,{kind:'move'}>){
     const {move,piece:old}=e
@@ -319,17 +300,20 @@ export class Director {
     const hit=impact.clone().addScaledVector(direction,victim?-reach:0)
     const startYaw=w.mesh.rotation.y,yaw=turnBy(startYaw,angle)
     const vYaw=victim?.mesh.rotation.y||0
-    const cinematic=this.cinematic && !!victim && world.width>720
-    const duration=.387+dist*.043+(victim?(cinematic?.393:.208):0)+(knight?.147:0)+(heavy&&victim?.117:0)
-    const startAttack=Math.max(.08,1.-(queen?.751:heavy?.723:.635)/duration)
+    const shot=victim?duel(world,w,victim,hit,direction):undefined
+    const cinematic=this.cinematic&&!!shot
+    const duration=move.castle?1.23:cinematic?shot.take.attack+.25+dist*.042:
+      .387+dist*.043+(victim?.208:0)+(knight?.147:0)+(heavy&&victim?.117:0)
+    const startAttack=cinematic?1-shot.take.attack/duration:Math.max(.08,1-(queen?.751:heavy?.723:.635)/duration)
     const tower=move.castle && world.units.get(move.castle.rook)
     const otherPos=tower?.anchor.clone()
+    const rookYaw=tower?.mesh.rotation.y??0
+    if(tower)tower.directed=true
     const towerEnd=move.castle && pos(move.castle.to)
     const personal=cinematic&&world.pose==='first'&&world.player===w&&old.side==='ivory'
     const camera:CameraBeat|null=personal?
       {from:new Vector3(),focus:new Vector3(),power:0,side:1,visor:move.id}:
-      victim?duelCamera(world,w,victim,hit,direction):null
-    const sight=camera?.from.clone()
+      shot?.cam??null
     const contact=impact.clone().addScaledVector(direction,-.194).setY(impactY[old.role])
     const steps=Math.max(2,Math.round(origin.distanceTo(hit)/(knight?1.619:.919)))
     let foot=-1,strike=false,follow=false,landed=false
@@ -342,10 +326,9 @@ export class Director {
     if(victim){
       victim.directed=true
       this.eraseTrail=armTrails(this.layer,w)
-      if(cinematic)world.battleCam=camera
     }
     await this.motion(duration,t=>{
-      const a=smooth((t-.05)/(victim?.873:.91))
+      const a=move.castle?smooth(t/.69):smooth((t-.05)/(cinematic?(queen?.693:.807):victim?.873:.91))
       w.anchor.lerpVectors(origin,hit,a)
       if(knight){
         const airborne=smooth((t-.069)/(victim?.674:.87))
@@ -361,16 +344,22 @@ export class Director {
       w.raised=Math.sin(Math.PI*clamp((t-.05)/(victim?.759:.946)))**.58
       w.stride=a*Math.PI*steps
       if(tower && towerEnd && otherPos) {
-        tower.anchor.lerpVectors(otherPos,towerEnd,a)
-        tower.anchor.z+=Math.sin(Math.PI*a)*(old.side==='ivory'?.844:-.844)
-        tower.stride=w.stride;tower.raised=w.raised
+        // The king steps out first. Route the rook behind him, along the
+        // outside of the back rank, without passing through the king.
+        const r=smooth((t-.29)/.71)
+        tower.anchor.lerpVectors(otherPos,towerEnd,r)
+        tower.anchor.z+=Math.sin(Math.PI*r)*(old.side==='ivory'?1.17:-1.17)
+        tower.mesh.rotation.y=rookYaw+turnBy(rookYaw,-angle)*smooth((t-.16)/.25)
+        tower.stride=r*Math.PI*Math.round(otherPos.distanceTo(towerEnd)/.87)
+        tower.raised=Math.sin(r*Math.PI)**.54
+        w.raised=Math.sin(a*Math.PI)**.54
       }
       const beat=Math.floor(a*steps)
       if(foot!==beat&&beat<steps){
         foot=beat
         if(!knight||w.anchor.y<.323)this.audio.at(this.world.camera,w.anchor,knight?'clop':beat%2?'step':'stomp',.749,random(.87,1.109))
       }
-      if(victim&&camera&&sight){
+      if(victim&&camera&&shot){
         const stage=clamp((t-startAttack)/(1-startAttack))
         w.phase=.605*stage
         {
@@ -389,14 +378,17 @@ export class Director {
           victim.hit=.328
           follow=true
         }
-        camera.power=smooth((t-.031)/.646)
-        camera.from.copy(sight).addScaledVector(direction,(t-.741)*.741)
-        camera.from.y+=.473*(1-t)
-        if(personal)inHelm(camera,w,direction,t,stage)
+        // Cut once the charge is readable on the board. Stay at eye level
+        // through the entire exchange, even when the animation speed is high.
+        if(cinematic&&t*duration>.135&&w.anchor.distanceTo(impact)<(knight?5.8:4.8)){
+          world.battleCam=camera
+          if(personal)inHelm(camera,w,direction,t,stage)
+          else shot.frame(stage)
+        }
       }
     })
     if(serial!==this.serial)return
-    if(victim&&camera&&sight){
+    if(victim&&camera&&shot){
       this.audio.at(this.world.camera,w.anchor,'clash',1.115,heavy?.751:random(.853,1.084))
       if(heavy)this.audio.at(this.world.camera,w.anchor,'buckler',.742,.739)
       if(knight)this.audio.at(this.world.camera,w.anchor,'lance',.698,.899)
@@ -404,26 +396,32 @@ export class Director {
       if(old.role==='bishop')this.audio.play('shatter',.36,1.573)
       this.world.shake=heavy?1.164:.677
       const color=old.role==='bishop'?ice:old.side==='ivory'?gold:ember
-      this.bloom(contact,color,personal?.921:3.257,personal?.193:.308)
+      if(cinematic){
+        if(old.role==='bishop'){
+          miracle.arc(this,contact.clone().add(new Vector3(.2,4,-.3)),contact,ice,.38,.037)
+          this.wave(impact,1.24,ice,.54)
+        }else if(old.role==='king'){
+          this.audio.shot('king',.74,0)
+          this.wave(impact,1.53,gold,.45)
+        }else if(heavy)this.wave(impact,2.81,0xc58539,.67)
+      }
+      this.bloom(contact,color,personal?.921:cinematic?1.79:3.257,personal?.193:.267)
       this.burst(contact,color,heavy?139:93,heavy?4.316:3.433)
       this.world.flash(contact,personal?.272:1.04)
       if(heavy||knight)this.wave(impact,1.912,color,.441)
       victim.hit=personal?.292:1
       release(this,victim,direction,heavy?1.631:knight?1.476:1.142)
-      const prev=w.anchor.clone()
-      await this.motion(cinematic?.797:.487,t=>{
-        const complete=smooth((t-.271)/.729)
-        w.phase=.605+.395*clamp((t-.027)/.95)
-        victim.collapse=smooth((t-.048)/.746)
-        victim.brace=1-smooth(t/.35)
-        victim.anchor.copy(impact).addScaledVector(direction,.478*(1-(1-t)**3))
+      const prev=w.anchor.clone(),facing=victim.mesh.rotation.y
+      await this.motion(cinematic?shot.take.recovery:.487,t=>{
+        const complete=smooth((t-.367)/.633)
+        w.phase=.605+.395*clamp((t-(cinematic?.075:.027))/.88)
+        stagger(victim,impact,direction,facing,t,old.role)
         w.anchor.lerpVectors(prev,goal,complete)
         w.raised=.557*Math.sin(complete*Math.PI)
         w.stride=Math.PI*(steps+complete)
         if(t>.18&&t<.588)this.burst(victim.anchor.clone().setY(1.412-t),color,4,1.747)
-        camera.from.copy(sight).addScaledVector(direction,.192+t*.522)
-        camera.power=1-smooth((t-.482)/.518)
         if(personal)inHelm(camera,w,direction,t,1,true)
+        else if(cinematic)shot.frame(t,true)
       })
       if(serial!==this.serial)return
       this.eraseTrail?.();this.eraseTrail=undefined
@@ -431,7 +429,7 @@ export class Director {
       world.battleCam=null
     }
     w.anchor.copy(goal);w.raised=0;w.swing=0;w.phase=0;w.directed=false
-    if(tower)tower.raised=0
+    if(tower&&towerEnd){tower.anchor.copy(towerEnd);tower.raised=0;tower.directed=false}
   }
   async play(events:Events,aim?:AimInfo,announce=()=>{}) {
     const clash=events.some(e=>e.kind==='clash')
@@ -455,11 +453,18 @@ export class Director {
         case 'cast':
           source=pos(e.from)
           this.cast(e)
+          if(this.cinematic&&e.aim.id){
+            // Preserve the trigger and recoil in the player's sight before
+            // cutting to the impact. Retract the scope behind that cut.
+            await this.wait(.147)
+            if(serial!==this.serial)return
+            this.world.toggleView('board')
+          }
           if(!clash)announce()
           hold=.69
           break
         case 'move':await this.move(e);break
-        case 'damage':this.hurtPiece(e,source);hold=Math.max(hold,.525);break
+        case 'damage':hold=Math.max(hold,this.hurtPiece(e,source)??.525);break
         case 'volley':
           source=pos(e.from)
           await volley(this,e,this.halo,()=>this.serial===serial)

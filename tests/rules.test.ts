@@ -289,3 +289,53 @@ test('Aufgebot zählt vor dem Zug, einmal pro Seite. Es kann auch nach einem Sch
   play(s,'d3d4')
   assert.ok(!s.bonus?.options?.includes('recall'))
 })
+
+for(const mode of ['company','custom'] as const){
+  test(mode+' · nur bei einer Rochade darf der König zwei Felder ziehen, immer mit Turm',()=>{
+    for(const side of ['ivory','onyx'] as const)for(const long of [true,false]){
+      const s=board('r3k2r/8/8/8/8/8/8/R3K2R',mode)
+      const row=side==='ivory'?'1':'8'
+      s.phase=side==='ivory'?'player':'enemy'
+      const from=parse('e'+row),to=parse((long?'c':'g')+row)
+      const corner=parse((long?'a':'h')+row),dest=parse((long?'d':'f')+row)
+      const king=at(s,from)!,rook=at(s,corner)!
+      const pos=new Position(s)
+      const m=pos.moves(side,king.id).find(m=>m.to===to)!
+      assert.deepEqual(m.castle,{rook:rook.id,to:dest})
+      const before=pos.key(side),undo=pos.make(m)
+      assert.equal(pos.cells[dest]?.id,rook.id)
+      pos.undo(m,undo)
+      assert.equal(pos.key(side),before)
+      const events=command(s,{from,to})
+      assert.ok(events)
+      assert.deepEqual(last(s)!.move.castle,m.castle)
+      for(const [id,sq] of [[king.id,to],[rook.id,dest]]){
+        assert.equal(unit(s,id)?.sq,sq)
+        assert.equal(unit(s,id)?.moved,true)
+      }
+      assert.equal(at(s,corner),undefined)
+      assert.equal(at(s,from),undefined)
+    }
+  })
+  test(mode+' · Dame auf b1, verlorene Rechte oder Angriff verhindern die lange Rochade',()=>{
+    for(const fen of ['4k3/8/8/8/8/8/8/RQ2K3','4k3/8/8/8/8/8/8/4K3','k1r5/8/8/8/8/8/8/R3K3',
+        'k2r4/8/8/8/8/8/8/R3K3','k3r3/8/8/8/8/8/8/R3K3']){
+      const s=board(fen,mode)
+      const before=structuredClone(s)
+      assert.equal(command(s,{from:4,to:2}),undefined)
+      assert.deepEqual(s,before)
+    }
+    for(const sq of [0,4]){
+      const s=board('4k3/8/8/8/8/8/8/R3K3',mode)
+      at(s,sq)!.moved=true
+      assert.equal(command(s,{from:4,to:2}),undefined)
+    }
+    // An attack on b1 alone is harmless. The king never crosses it.
+    play(board('1r2k3/8/8/8/8/8/8/R3K3',mode),'e1c1')
+    const queen=board('4k3/8/8/8/8/8/8/R2QK3',mode)
+    play(queen,'d1b1')
+    assert.equal(at(queen,0)?.role,'rook')
+    assert.equal(at(queen,1)?.role,'queen')
+    assert.equal(last(queen)?.move.castle,undefined)
+  })
+}

@@ -44,7 +44,7 @@ function contact(color:number,map:Texture) {
   mesh.rotation.x=-PI/2
   return mesh
 }
-export interface CameraBeat {focus:Vector3; from:Vector3; power:number; side:number; fov?:number; aperture?:number; lensDistance?:number; sunrise?:number; visor?:number; missile?:number; window?:Vector3}
+export interface CameraBeat {focus:Vector3; from:Vector3; power:number; side:number; fov?:number; aperture?:number; lensDistance?:number; sunrise?:number; visor?:number; missile?:number; window?:Vector3; subjects?:number[]}
 export class World {
   renderer:WebGLRenderer
   scene=new Scene()
@@ -658,7 +658,7 @@ export class World {
     const pov=this.camera.position
     this.light.mist.value=.691*(1-top*(1-cinema))
     this.citadel.update(this.combatTime,top*(1-cinema),this.height*this.ratio,pov,this.low)
-    this.board.material.uniforms.overhead.value=top
+    this.board.material.uniforms.overhead.value=top*(1-cinema)
     this.camera.getWorldDirection(forward)
     frustum.setFromProjectionMatrix(clip.multiplyMatrices(this.camera.projectionMatrix,this.camera.matrixWorldInverse))
     const me=this.player
@@ -700,6 +700,18 @@ export class World {
       bounds.radius=w.phase||w.directed||w.raised?2.89:w.unit.role==='pawn'?1.489:w.unit.role==='knight'?2.081:1.919
       const personal=this.battleCam?.visor===id
       w.mesh.visible=personal?cinema>.034:!(self&&(this.battleCam?.missile||this.third<.454&&this.tactical<.132&&cinema<.42))&&frustum.intersectsSphere(bounds)
+      // Foreground extras must not eclipse the performers, including where
+      // a portrait camera has to back up through another rank.
+      const cast=this.battleCam?.subjects
+      if(cast&&cinema>.5&&w.mesh.visible){
+        if(cast.includes(id))lod=this.low?1:0
+        else{
+          const near=Math.abs(ahead.x*forward.z-ahead.z*forward.x)
+          const limit=this.battleCam!.focus.distanceTo(pov)
+          const radius=w.unit.role==='knight'?1.38:.91
+          if(facing>-radius&&facing<limit-.41&&near<radius+1.19*clamp(facing/limit))w.mesh.visible=false
+        }
+      }
       if(w.mesh.visible){
         // The bright field of the scope gets the highest mesh detail. At
         // the shaded perimeter keep a medium mesh and the full material.
@@ -790,7 +802,7 @@ export class World {
     const glass=this.optic.update(this)
     const hide=this.hideArm||this.pose!=='first'||cinema>.13
     this.sink=approach(this.sink,hide?1:0,11.3,dt)
-    if(top<.34&&this.third<.4&&this.scope<.541&&this.sink<.92) {
+    if(cinema<.13&&top<.34&&this.third<.4&&this.scope<.541&&this.sink<.92) {
       const cycle=Math.sin(clamp((this.rechamber-.106)*1.51)*Math.PI)**2
       this.arsenal.focus=approach(this.arsenal.focus,1,9.3,dt)
       this.arsenal.update(this.time,this.camera.aspect,this.centered?neutral:this.pointer,this.recoil,cycle,this.sink,this.scope,this.sway,me?.unit.role??'king',this.rechamber)

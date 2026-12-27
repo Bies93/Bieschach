@@ -1,4 +1,4 @@
-import {file,rank,square,valid,opposite,unit,type BoardState,type Piece,type Side,type Move,type Promotion} from './model'
+import {coord,roles,file,rank,square,valid,opposite,unit,type BoardState,type Piece,type Side,type Move,type Promotion} from './model'
 
 const rookLines = [[1,0],[0,1],[-1,0],[0,-1]]
 const bishopLines = [[1,1],[1,-1],[-1,1],[-1,-1]]
@@ -62,6 +62,21 @@ export class Position {
     const crown=this.crowns[side]
     return !!crown&&crown.sq>=0&&this.attacked(crown.sq,opposite(side))
   }
+  // The b-file must be clear for the rook but need not be safe. Only the
+  // king's route must be safe, including in the last-banner variant.
+  castleProblem(side:Side,to:number):string|undefined{
+    const home=side==='ivory'?4:60,d=Math.sign(to-home)
+    const king=this.crowns[side],corner=home+(d<0?-4:3),rook=this.cells[corner]
+    if(!king||king.sq!==home||king.moved||Math.abs(to-home)!==2)return 'Der König muss ungezogen auf '+coord(home)+' stehen.'
+    if(rook?.role!=='rook'||rook.side!==side||rook.moved)return 'Auf '+coord(corner)+' fehlt der ungezogene Turm.'
+    for(let sq=home+d;sq!==corner;sq+=d){
+      const piece=this.cells[sq]
+      if(piece)return roles[piece.role]+' auf '+coord(sq)+' blockiert den Weg.'
+    }
+    for(let sq=home;sq!==to+d;sq+=d){
+      if(this.attacked(sq,opposite(side)))return 'Das Königsfeld '+coord(sq)+' ist angegriffen.'
+    }
+  }
   make(m:Move):Undo{
     const cells=this.cells, p=cells[m.from]!
     const state:Undo={actor:p,wasMoved:p.moved,passant:this.passant,ward:this.ward}
@@ -106,7 +121,7 @@ export class Position {
     this.ward=state.ward
   }
   moves(side:Side,only?:number,tactical=false){
-    const list:Move[]=[],foe=opposite(side),cells=this.cells
+    const list:Move[]=[],cells=this.cells
     for(const p of this.teams[side]){
       const from=p.sq
       if(from<0||only!=null&&only!==p.id)continue
@@ -159,13 +174,12 @@ export class Position {
           if(other)break
         }
       }
-      if(!tactical&&p.role==='king'&&!p.moved&&from===(side==='ivory'?4:60)&&!this.inCheck(side)){
+      if(!tactical&&p.role==='king'&&!p.moved&&from===(side==='ivory'?4:60)){
         for(const d of [-1,1]){
-          const rook=cells[from+(d===-1?-4:3)]
-          if(!rook||rook.side!==side||rook.role!=='rook'||rook.moved)continue
-          if(cells[from+d]||cells[from+d*2]||(d===-1&&cells[from-3]))continue
-          if(this.attacked(from+d,foe)||this.attacked(from+2*d,foe))continue
-          add(from+2*d,undefined,{rook:rook.id,to:from+d})
+          const to=from+2*d
+          if(this.castleProblem(side,to))continue
+          const rook=cells[from+(d<0?-4:3)]!
+          add(to,undefined,{rook:rook.id,to:from+d})
         }
       }
     }
