@@ -1,0 +1,29 @@
+{
+  "name": "koenigsfall",
+  "version": "0.2.2",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "npm run build:pages && node tools/standalone.mjs",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "preview": "vite preview --host 127.0.0.1",
+    "smoke": "node tests/browser.mjs",
+    "build:pages": "tsc --noEmit && vite build && node tools/check-pages.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/cinzel": "6.0.0",
+    "@fontsource-variable/manrope": "6.0.0",
+    "@fontsource/barlow-condensed": "6.0.0",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.180.0",
+    "esbuild": "0.28.2",
+    "playwright": "1.66.1",
+    "sharp": "0.35.6",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3",
+    "vite": "7.3.5"
+  }
+}

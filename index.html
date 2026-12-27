@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="theme-color" content="#0b141f">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+  <script>
+    if (location.protocol==='file:' && /\/index\.html$/i.test(location.pathname)) {
+      location.replace((/\/dist\/index\.html$/i.test(location.pathname)?'../':'./')+'Koenigsfall.html')
+    }
+  </script>
+  <title>Königsfall · Schach unter Waffen</title>
+  <link rel="icon" href="./krone.svg" type="image/svg+xml">
+</head>
+<body>
+  <div id="game">
+    <canvas id="realm" aria-label="Dreidimensionales Schlachtfeld"></canvas>
+    <div id="grade"></div>
+    <canvas id="overlay" aria-label="Zielen und Schachfiguren auswählen"></canvas>
+    <div id="hud"></div>
+    <div id="cover"></div>
+    <div id="embers"></div>
+    <main id="menu"></main>
+    <div id="dialog"></div>
+    <div id="alerts" aria-live="polite"></div>
+  </div>
+  <noscript>Bitte aktiviere JavaScript für Königsfall.</noscript>
+  <script type="module" src="/src/main.ts"></script>
+</body></html>

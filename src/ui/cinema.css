@@ -1,0 +1,13 @@
+#game>#voice{pointer-events:none;z-index:4;right:auto;top:auto;bottom:6vh;left:2.52vw;font:500 clamp(13px,1.03vw,19px)/1.53 var(--body);width:min(18vw,335px);color:#e2edf3;text-shadow:0 1px 5px #010409}
+#game>#voice[hidden],body:has(#hud[data-view=eye]) #game>#voice{display:none}
+#voice>div{border-left:2px solid #d5b478;padding-left:.981em}
+#voice b{display:block;text-transform:uppercase;font:600 .9em/1.786 var(--caption);color:var(--gold);letter-spacing:.124em}
+#voice.onyx b{color:#ffaf95}
+#hud[data-layout=compact]~#voice{top:calc(var(--ledge)*.5);bottom:auto;left:4.2vw;width:calc(82vw - 106px);transform:translateY(-50%);font-size:clamp(11px,1.58vw,16px);line-height:1.35}
+#hud[data-layout=compact].roomy~#voice{top:calc(var(--ledge)*.768);width:91.6vw}
+#hud[data-layout=compact]~#voice>div{padding-left:9px}
+#hud[data-layout=compact]~#voice b{display:inline;margin-right:.726em}
+#hud[data-layout=compact]:not(.roomy):has(~#voice:not([hidden])) .score{visibility:hidden}
+#hud[data-layout=slim]~#voice{font-size:11px;width:19vw;bottom:3.153vh}
+@media(max-height:360px) and (orientation:landscape){#hud[data-layout=slim]~#voice{font-size:10px;line-height:1.2}}
+@media(max-width:520px){#hud[data-layout=compact]~#voice{width:calc(90vw - 45px)}}
